@@ -8,14 +8,20 @@ import { buttonVariants } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { PdfImageGallery } from "@/features/tcas-folio/components/pdf-image-gallery"
 import manifest from "@/features/tcas-folio/data/pages-manifest.json"
-import type { TCAS_FOLIO_PDF } from "@/features/tcas-folio/data/content"
+import type { TcasFolioPdfPublic } from "@/features/tcas-folio/data/content"
 
 const COVER_SRC = `${manifest.basePath}/1.webp`
 const COVER_ASPECT = manifest.width && manifest.height ? `${manifest.width} / ${manifest.height}` : "3 / 4"
 
 const SIGN_IN_HREF = "/sign-in?redirect_url=/tcas-folio"
 
-export function PdfPreviewCard({ pdf }: { pdf: typeof TCAS_FOLIO_PDF }) {
+export function PdfPreviewCard({
+  pdf,
+  hasEbookAccess,
+}: {
+  pdf: TcasFolioPdfPublic
+  hasEbookAccess: boolean
+}) {
   const [fullscreen, setFullscreen] = useState(false)
   const [downloading, setDownloading] = useState(false)
   const [progress, setProgress] = useState(0) // 0-100; 0 when total unknown
@@ -27,7 +33,7 @@ export function PdfPreviewCard({ pdf }: { pdf: typeof TCAS_FOLIO_PDF }) {
     setDownloading(true)
     setProgress(0)
     try {
-      const res = await fetch(pdf.fileUrl)
+      const res = await fetch("/api/tcas-folio/download")
       if (!res.ok || !res.body) throw new Error("fetch failed")
       const total = Number(res.headers.get("Content-Length")) || 0
       const reader = res.body.getReader()
@@ -50,7 +56,7 @@ export function PdfPreviewCard({ pdf }: { pdf: typeof TCAS_FOLIO_PDF }) {
       a.remove()
       URL.revokeObjectURL(url)
     } catch {
-      window.open(pdf.fileUrl, "_blank", "noopener,noreferrer")
+      window.open("/api/tcas-folio/download", "_blank", "noopener,noreferrer")
     } finally {
       setDownloading(false)
       setProgress(0)
@@ -104,33 +110,39 @@ export function PdfPreviewCard({ pdf }: { pdf: typeof TCAS_FOLIO_PDF }) {
               <button
                 type="button"
                 onClick={() => setFullscreen(true)}
-                className={cn(buttonVariants({ size: "lg" }), "flex-1 bg-green-600 px-3 text-white hover:bg-green-700")}
+                className={cn(
+                  buttonVariants({ size: "lg" }),
+                  "flex-1 bg-green-600 px-3 text-white hover:bg-green-700",
+                  !hasEbookAccess && "sm:w-auto"
+                )}
               >
                 <Maximize2 className="h-4 w-4" />
                 เปิดอ่านแบบเต็มจอ
               </button>
-              <button
-                type="button"
-                onClick={handleDownload}
-                disabled={downloading}
-                className={cn(buttonVariants({ size: "lg", variant: "outline" }), "relative flex-1 overflow-hidden border-green-600 px-3 text-green-700 hover:bg-green-50 disabled:opacity-90")}
-              >
-                {downloading && progress > 0 && (
-                  <span
-                    className="absolute inset-y-0 left-0 bg-green-100 transition-[width] duration-150"
-                    style={{ width: `${progress}%` }}
-                    aria-hidden
-                  />
-                )}
-                <span className="relative flex items-center gap-2">
-                  {downloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-                  {downloading
-                    ? progress > 0
-                      ? `กำลังดาวน์โหลด ${progress}%`
-                      : "กำลังเริ่มดาวน์โหลด..."
-                    : "ดาวน์โหลด PDF"}
-                </span>
-              </button>
+              {hasEbookAccess && (
+                <button
+                  type="button"
+                  onClick={handleDownload}
+                  disabled={downloading}
+                  className={cn(buttonVariants({ size: "lg", variant: "outline" }), "relative flex-1 overflow-hidden border-green-600 px-3 text-green-700 hover:bg-green-50 disabled:opacity-90")}
+                >
+                  {downloading && progress > 0 && (
+                    <span
+                      className="absolute inset-y-0 left-0 bg-green-100 transition-[width] duration-150"
+                      style={{ width: `${progress}%` }}
+                      aria-hidden
+                    />
+                  )}
+                  <span className="relative flex items-center gap-2">
+                    {downloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                    {downloading
+                      ? progress > 0
+                        ? `กำลังดาวน์โหลด ${progress}%`
+                        : "กำลังเริ่มดาวน์โหลด..."
+                      : "ดาวน์โหลด PDF"}
+                  </span>
+                </button>
+              )}
             </>
           )}
         </div>

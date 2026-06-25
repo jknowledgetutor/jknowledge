@@ -186,3 +186,11 @@ export function trackFacultyClick(params: {
     faculty_id:      params.facultyId,
   })
 }
+
+// ── TCASfolio e-book events ──────────────────────────────────────────────────
+
+export function trackEbookPageView(params: { hasEbookAccess: boolean }) {
+  trackEvent("tcas_folio_page_view", {
+    has_ebook_access: params.hasEbookAccess,
+  })
+}

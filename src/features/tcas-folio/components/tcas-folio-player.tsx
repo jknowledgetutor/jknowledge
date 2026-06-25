@@ -1,24 +1,32 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Video } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { trackEbookPageView } from "@/lib/analytics"
 import { VideoFacade } from "@/features/tcas-folio/components/video-facade"
 import { PdfPreviewCard } from "@/features/tcas-folio/components/pdf-preview-card"
-import type { TcasFolioEpisode, TCAS_FOLIO_PDF } from "@/features/tcas-folio/data/content"
+import type { TcasFolioEpisode, TcasFolioPdfPublic } from "@/features/tcas-folio/data/content"
 
 type SidebarTab = "content" | "document"
 
 export function TcasFolioPlayer({
   episodes,
   pdf,
+  hasEbookAccess,
 }: {
   episodes: TcasFolioEpisode[]
-  pdf: typeof TCAS_FOLIO_PDF
+  pdf: TcasFolioPdfPublic
+  hasEbookAccess: boolean
 }) {
   const [activeId, setActiveId] = useState(episodes[0]?.id)
   const [tab, setTab] = useState<SidebarTab>("content")
   const activeEpisode = episodes.find((ep) => ep.id === activeId) ?? episodes[0]
+
+  useEffect(() => {
+    trackEbookPageView({ hasEbookAccess })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   return (
     <div className="flex flex-col gap-4 lg:flex-row lg:gap-6">
@@ -103,7 +111,7 @@ export function TcasFolioPlayer({
                 })}
               </div>
             ) : (
-              <PdfPreviewCard pdf={pdf} />
+              <PdfPreviewCard pdf={pdf} hasEbookAccess={hasEbookAccess} />
             )}
           </div>
         </div>

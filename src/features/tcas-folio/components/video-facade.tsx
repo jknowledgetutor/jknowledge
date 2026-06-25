@@ -25,13 +25,22 @@ export function VideoFacade({
 
   if (playing) {
     return (
-      <iframe
-        src={`https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1`}
-        title={title}
-        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-        allowFullScreen
-        className="absolute inset-0 h-full w-full"
-      />
+      <div className="absolute inset-0 h-full w-full">
+        <iframe
+          src={`https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&rel=0&modestbranding=1`}
+          title={title}
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+          allowFullScreen
+          className="absolute inset-0 h-full w-full"
+        />
+        {/* YouTube always renders a clickable title/channel strip on load, pause, and end —
+            this shield intercepts clicks there so they don't navigate away. Native controls
+            (play/pause/seek/fullscreen) stay untouched since the shield only covers the top strip. */}
+        <div className="absolute inset-x-0 top-0 h-14" aria-hidden="true" />
+        {/* Persistent "Watch on YouTube" logo watermark, bottom-right corner — same click-shield
+            approach. Sized to clear the native fullscreen button; narrow it if it still overlaps. */}
+        <div className="absolute bottom-0 right-0 h-9 w-20" aria-hidden="true" />
+      </div>
     )
   }
 

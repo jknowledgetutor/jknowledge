@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import { cookies } from "next/headers"
 import Header from "@/components/layout/header"
 import { TcasFolioPlayer } from "@/features/tcas-folio/components/tcas-folio-player"
 import { TCAS_FOLIO_PDF, TCAS_FOLIO_EPISODES } from "@/features/tcas-folio/data/content"
@@ -13,7 +14,10 @@ export const metadata: Metadata = {
 // requests start ~150ms sooner when the user opens fullscreen.
 const PDF_ORIGIN = "https://pztddn9vmk4bwwny.public.blob.vercel-storage.com"
 
-export default function TcasFolioPage() {
+export default async function TcasFolioPage() {
+  const cookieStore = await cookies()
+  const hasEbookAccess = cookieStore.get("ebook_access")?.value === "1"
+
   return (
     <div className="flex min-h-screen flex-col">
       <link rel="preconnect" href={PDF_ORIGIN} crossOrigin="anonymous" />
@@ -36,7 +40,14 @@ export default function TcasFolioPage() {
 
         {/* Content */}
         <div className="mx-auto max-w-6xl px-4 py-8">
-          <TcasFolioPlayer episodes={TCAS_FOLIO_EPISODES} pdf={TCAS_FOLIO_PDF} />
+          {/* fileUrl is intentionally omitted — it must never reach the client bundle/RSC
+              payload. Downloads go through /api/tcas-folio/download, which re-checks
+              hasEbookAccess server-side before resolving the real Blob URL. */}
+          <TcasFolioPlayer
+            episodes={TCAS_FOLIO_EPISODES}
+            pdf={{ title: TCAS_FOLIO_PDF.title, description: TCAS_FOLIO_PDF.description, fileSizeLabel: TCAS_FOLIO_PDF.fileSizeLabel }}
+            hasEbookAccess={hasEbookAccess}
+          />
         </div>
       </main>
 

@@ -8,6 +8,9 @@ export const TCAS_FOLIO_PDF = {
   fileSizeLabel: "101 MB",
 }
 
+/** Client-safe subset — fileUrl must stay server-only (see /api/tcas-folio/download). */
+export type TcasFolioPdfPublic = Omit<typeof TCAS_FOLIO_PDF, "fileUrl">
+
 export interface TcasFolioEpisode {
   id: string
   order: number
