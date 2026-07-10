@@ -2,8 +2,7 @@ import { auth, currentUser } from "@clerk/nextjs/server"
 import { redirect } from "next/navigation"
 import Link from "next/link"
 import Header from "@/components/layout/header"
-import { getDashboardHistory } from "@/server/queries"
-import { getLatestMBTIResultForClerkUser, getMBTIProfileByType, getTopFacultiesForType } from "@/server/mbti-queries"
+import { getDashboardPageData } from "@/server/dashboard-queries"
 import { DashboardList } from "./_components/dashboard-list"
 import { BarChart2, Clock, TrendingUp, TrendingDown, Sparkles, Brain, ArrowRight, Crosshair } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -17,20 +16,8 @@ export default async function DashboardPage() {
   const { userId: clerkId } = await auth()
   if (!clerkId) redirect("/sign-in")
 
-  const [user, history, latestMBTI] = await Promise.all([
-    currentUser(),
-    getDashboardHistory(clerkId),
-    getLatestMBTIResultForClerkUser(clerkId),
-  ])
-
-  // Lazily fetch MBTI profile + recommended faculties only if user has taken the quiz.
-  // Parallel because both depend on mbtiType.
-  const [mbtiProfile, mbtiTopFaculties] = latestMBTI
-    ? await Promise.all([
-        getMBTIProfileByType(latestMBTI.mbtiType),
-        getTopFacultiesForType(latestMBTI.mbtiType, 4),
-      ])
-    : [null, [] as Awaited<ReturnType<typeof getTopFacultiesForType>>]
+  const { dbName, history, latestMBTI, mbtiProfile, mbtiTopFaculties } =
+    await getDashboardPageData(clerkId)
 
   // Cross-reference: faculties this user has analyzed that match their MBTI top list
   const analyzedFacultyIds = new Set(history.map((h) => h.faculty.id))
@@ -38,7 +25,9 @@ export default async function DashboardPage() {
     analyzedFacultyIds.has(m.faculty.id)
   )
 
-  const firstName = user?.firstName ?? "คุณ"
+  // The Clerk webhook backfills User.name — only fall back to the Clerk API
+  // call when that hasn't synced yet, so the common case skips it entirely.
+  const firstName = dbName?.split(" ")[0] || (await currentUser())?.firstName || "คุณ"
   const highChance = history.filter((h) => h.chance === "high").length
   const lowChance  = history.filter((h) => h.chance === "low").length
 
