@@ -4,8 +4,7 @@ import type { Metadata } from "next"
 import Header from "@/components/layout/header"
 import { SiteFooter } from "@/components/layout/site-footer"
 import { Breadcrumb } from "@/components/ui/breadcrumb"
-import { prisma } from "@/lib/prisma"
-import { getMBTIProfileByType } from "@/server/mbti-queries"
+import { getResultPageData } from "@/server/result-queries"
 import { MBTI_ROLE_META } from "@/types/mbti"
 import { MBTIFacultyList, MBTIFacultyListCTA } from "@/features/mbti/components/mbti-faculty-list"
 import { cn } from "@/lib/utils"
@@ -18,14 +17,12 @@ interface Props {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params
-  const result = await prisma.mBTIResult.findUnique({
-    where:  { id },
-    select: { mbtiType: true, profile: { select: { nickname: true, tagline: true } } },
-  })
-  if (!result) return { title: "ผลลัพธ์ MBTI — Jknowledge" }
+  const data = await getResultPageData(id)
+  if (!data) return { title: "ผลลัพธ์ MBTI — Jknowledge" }
 
-  const title = `ฉันเป็น ${result.mbtiType} — ${result.profile.nickname}`
-  const desc  = `${result.profile.tagline} · ดูผลลัพธ์ MBTI ของฉันบน Jknowledge`
+  const { result, profile } = data
+  const title = `ฉันเป็น ${result.mbtiType} — ${profile.nickname}`
+  const desc  = `${profile.tagline} · ดูผลลัพธ์ MBTI ของฉันบน Jknowledge`
   return {
     title,
     description: desc,
@@ -37,15 +34,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function ResultPage({ params }: Props) {
   const { id } = await params
 
-  const result = await prisma.mBTIResult.findUnique({
-    where:  { id },
-    select: { id: true, mbtiType: true, scores: true, createdAt: true },
-  })
-  if (!result) notFound()
+  const data = await getResultPageData(id)
+  if (!data) notFound()
 
-  const profile = await getMBTIProfileByType(result.mbtiType)
-  if (!profile) notFound()
-
+  const { result, profile } = data
   const roleMeta = MBTI_ROLE_META[profile.role]
   const rawScores = result.scores as Record<string, number>
   const scores = {
