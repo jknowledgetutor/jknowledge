@@ -60,7 +60,8 @@ export default function SignUpSSOCallback() {
         }
 
         router.replace("/sign-up")
-      } catch {
+      } catch (err) {
+        console.error("[sso-callback:sign-up] finalize failed", err)
         hasRun.current = false
         router.replace("/sign-up")
       }

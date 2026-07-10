@@ -67,7 +67,8 @@ export default function SignInSSOCallback() {
         }
 
         router.replace("/sign-in")
-      } catch {
+      } catch (err) {
+        console.error("[sso-callback:sign-in] finalize failed", err)
         hasRun.current = false
         router.replace("/sign-in")
       }
