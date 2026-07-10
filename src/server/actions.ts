@@ -2,10 +2,16 @@
 
 import { auth } from "@clerk/nextjs/server"
 import { revalidatePath } from "next/cache"
-import { getFacultiesByUniversityId, getFacultyRequirement, getFacultyWithScores } from "./queries"
+import {
+  getFacultiesByUniversityId,
+  getFacultyRequirement,
+  getFacultyWithScores,
+  getCompareSlots,
+  type CompareSlotData,
+} from "./queries"
 import { calculateAdmissionChance, calculateTrend } from "@/utils/analyze"
 import { prisma } from "@/lib/prisma"
-import type { AdmissionResult, Faculty, RequirementData } from "@/types/tcas"
+import { COMPARE_MAX_SLOTS, type AdmissionResult, type Faculty, type RequirementData } from "@/types/tcas"
 
 // ── Save an analysis result that was done while anonymous (called after sign-up) ─
 
@@ -167,29 +173,15 @@ export async function analyzeAction(
   }
 }
 
-// ── Lightweight faculty meta (used by compare hydration) ─────────────────────
-// Given just a facultyId, return enough to label a slot picker without
-// fetching every university's faculty list.
+// ── Batch compare slot hydration (used on /analyze/compare load) ────────────
+// Replaces per-slot getFacultyMetaAction + getFacultyRequirementAction with
+// one call, so hydrating 4 slots from a shared URL is 1 round-trip, not 8.
 
-export async function getFacultyMetaAction(facultyId: string): Promise<{
-  id:           string
-  name:         string
-  program:      string
-  majorName?:   string
-  detail?:      string
-  universityId: string
-} | null> {
-  if (!facultyId) return null
-  const faculty = await getFacultyWithScores(facultyId)
-  if (!faculty) return null
-  return {
-    id:           faculty.id,
-    name:         faculty.name,
-    program:      faculty.program,
-    majorName:    faculty.majorName,
-    detail:       faculty.detail,
-    universityId: faculty.universityId,
-  }
+export async function getCompareSlotsAction(
+  facultyIds: string[]
+): Promise<CompareSlotData[]> {
+  if (!facultyIds.length) return []
+  return getCompareSlots(facultyIds.slice(0, COMPARE_MAX_SLOTS))
 }
 
 // ── Batch analyze for compare flow ────────────────────────────────────────────
@@ -206,9 +198,11 @@ export async function getMultipleAnalysisAction(
 ): Promise<(AdmissionResult | null)[]> {
   if (!entries.length) return []
 
+  const capped = entries.slice(0, COMPARE_MAX_SLOTS)
+
   return Promise.all(
-    entries.map(async ({ facultyId, userScore }) => {
-      if (!facultyId || isNaN(userScore)) return null
+    capped.map(async ({ facultyId, userScore }) => {
+      if (!facultyId || isNaN(userScore) || userScore < 0 || userScore > 100) return null
 
       const faculty = await getFacultyWithScores(facultyId)
       if (!faculty || faculty.scores.length === 0) return null

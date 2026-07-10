@@ -8,6 +8,7 @@ import { BottomNav } from "@/components/layout/bottom-nav";
 import { PageTransition } from "@/components/layout/page-transition";
 import { AnalyticsLoader } from "@/components/analytics-loader";
 import { CookieConsent } from "@/components/cookie-consent";
+import { SITE_URL } from "@/lib/site";
 import "./globals.css";
 
 // LINE Seed Sans TH — ships Regular/Bold/ExtraBold/Black only.
@@ -25,6 +26,7 @@ const lineSeed = localFont({
 
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: "Jknowledge — วิเคราะห์คะแนน TCAS และค้นหาคณะตาม MBTI",
   description:
     "แพลตฟอร์มวิเคราะห์คะแนน TCAS สำหรับนักเรียนไทย ทำนายโอกาสรับ เปรียบเทียบคะแนนย้อนหลัง และคำแนะนำคณะตาม MBTI",
