@@ -18,6 +18,7 @@ import {
   Minus,
   CheckCircle2,
   AlertCircle,
+  Target,
   Users,
   Trophy,
   type LucideIcon,
@@ -37,9 +38,9 @@ interface CompareTableProps {
 const chanceIconConfig: Record<AdmissionResult["chance"], { icon: LucideIcon; color: string }> = {
   high:        { icon: CheckCircle2, color: "text-green-500" },
   competitive: { icon: AlertCircle,  color: "text-amber-500" },
-  // "low" gets the same amber icon — DESIGN.md bans red alarms for low chance.
-  // The CHANCE_CONFIG color still differs so users can tell them apart in text.
-  low:         { icon: AlertCircle,  color: "text-amber-500" },
+  // "low" = โทน slate สงบ — DESIGN.md ห้าม red alarm; slate เป็นโทน neutral
+  // ที่ใช้ทั้งระบบ (analyze, dashboard) แยกจาก competitive (amber/yellow) ชัดเจน
+  low:         { icon: Target,       color: "text-slate-500" },
 }
 
 const trendConfig: Record<string, { icon: LucideIcon; label: string; color: string }> = {

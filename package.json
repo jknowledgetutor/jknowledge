@@ -7,6 +7,8 @@
     "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "postinstall": "prisma generate",
     "render:tcas-folio": "tsx scripts/render-tcas-folio-pages.ts"
   },
@@ -49,6 +51,7 @@
     "tailwindcss": "^4",
     "tsx": "^4.22.3",
     "typescript": "^6.0.3",
+    "vitest": "^3.2.6",
     "wawoff2": "^2.0.1"
   }
 }

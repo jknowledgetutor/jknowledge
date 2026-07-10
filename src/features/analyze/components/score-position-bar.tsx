@@ -47,7 +47,7 @@ export function ScorePositionBar({
   const barColor: Record<AdmissionChance, string> = {
     high: "bg-green-500",
     competitive: "bg-yellow-400",
-    low: "bg-red-400",
+    low: "bg-slate-400",
   }
 
   return (
@@ -60,9 +60,9 @@ export function ScorePositionBar({
       {/* Bar — pt-5/pb-6 give room for -top-5 labels above and -bottom-5 user score label below */}
       <div className="px-1 pt-5 pb-6">
       <div className="relative h-6 w-full rounded-full bg-gray-100 overflow-visible">
-        {/* Zone: low (0 → minScore) */}
+        {/* Zone: low (0 → minScore) — slate, ไม่ใช่ alarm สีแดง */}
         <div
-          className="absolute top-0 left-0 h-full rounded-l-full bg-red-100"
+          className="absolute top-0 left-0 h-full rounded-l-full bg-slate-100"
           style={{ width: `${minPct}%` }}
         />
         {/* Zone: competitive (minScore → avgScore) */}
@@ -78,11 +78,11 @@ export function ScorePositionBar({
 
         {/* minScore marker — label pinned left if near edge */}
         <div
-          className="absolute top-0 h-full w-0.5 bg-red-400"
+          className="absolute top-0 h-full w-0.5 bg-slate-400"
           style={{ left: `${minPct}%` }}
         >
           <span
-            className="absolute -top-5 whitespace-nowrap text-xs text-red-500"
+            className="absolute -top-5 whitespace-nowrap text-xs text-slate-500"
             style={{
               left: minPct < 15 ? "0" : "50%",
               transform: minPct < 15 ? "none" : "translateX(-50%)",
@@ -131,7 +131,7 @@ export function ScorePositionBar({
       {/* Legend */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500">
         <span className="flex items-center gap-1">
-          <span className="inline-block h-2 w-2 rounded-full bg-red-300" />
+          <span className="inline-block h-2 w-2 rounded-full bg-slate-300" />
           โอกาสน้อย
         </span>
         <span className="flex items-center gap-1">

@@ -125,7 +125,7 @@ export default async function DashboardPage() {
           {[
             { label: "วิเคราะห์แล้ว", value: history.length, icon: BarChart2,   color: "text-green-600" },
             { label: "โอกาสสูง",     value: highChance,      icon: TrendingUp,   color: "text-green-600" },
-            { label: "ยากขึ้น",      value: lowChance,       icon: TrendingDown, color: "text-red-500"   },
+            { label: "ยากขึ้น",      value: lowChance,       icon: TrendingDown, color: "text-slate-500" },
           ].map(({ label, value, icon: Icon, color }) => (
             <div key={label} className="rounded-2xl bg-white border border-gray-100 p-4 text-center">
               <Icon className={`h-5 w-5 mx-auto mb-1 ${color}`} />

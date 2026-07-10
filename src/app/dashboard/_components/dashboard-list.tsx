@@ -13,7 +13,7 @@ type SortKey = "recent" | "high" | "low" | "score"
 const CHANCE_CONFIG = {
   high:        { label: "โอกาสสูง",   color: "bg-green-100 text-green-700",   dot: "bg-green-500"  },
   competitive: { label: "แข่งขันได้", color: "bg-yellow-100 text-yellow-700", dot: "bg-yellow-500" },
-  low:         { label: "ยากขึ้น",    color: "bg-red-100 text-red-700",       dot: "bg-red-500"    },
+  low:         { label: "ยากขึ้น",    color: "bg-slate-100 text-slate-600",   dot: "bg-slate-400"  },
 }
 
 const SORT_LABEL: Record<SortKey, string> = {

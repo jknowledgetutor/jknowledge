@@ -88,8 +88,10 @@ export function normalizeDetail(
   const m = d.match(/การรับตรงร่วมกัน\s*\(รหัส\s*[\w-]+-([^)]+?)\s*\)?$/u)
   if (m) d = m[1].replace(/\)$/, "").trim()
 
-  // Filter: admission-method boilerplate
-  if (/^Admission(\s|$|\()/iu.test(d)) return ""
+  // Filter: admission-method boilerplate. The trailing class includes \d so
+  // round labels like "Admission1" / "Admission2" are dropped too (not just
+  // "Admission" / "Admission (…)") — matches the documented contract above.
+  if (/^Admission(\s|\d|$|\()/iu.test(d)) return ""
   if (/^ใช้คะแนน/.test(d))             return ""
   if (/^การคัดเลือก/.test(d))          return ""
   if (/^การรับตรง/.test(d))            return ""

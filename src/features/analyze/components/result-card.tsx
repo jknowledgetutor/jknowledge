@@ -14,7 +14,7 @@ import {
   Minus,
   CheckCircle2,
   AlertCircle,
-  XCircle,
+  Target,
   Users,
   AlertTriangle,
   GitCompareArrows,
@@ -28,7 +28,7 @@ interface ResultCardProps {
 }
 
 const trendConfig: Record<string, { icon: LucideIcon; label: string; color: string }> = {
-  rising: { icon: TrendingUp, label: "คะแนนต่ำสุดสูงขึ้น · แข่งขันยากขึ้น", color: "text-red-500" },
+  rising: { icon: TrendingUp, label: "คะแนนต่ำสุดสูงขึ้น · แข่งขันยากขึ้น", color: "text-amber-600" },
   falling: { icon: TrendingDown, label: "คะแนนต่ำสุดลดลง · แข่งขันง่ายขึ้น", color: "text-green-600" },
   stable: { icon: Minus, label: "คะแนนต่ำสุดคงที่ · แนวโน้มเสถียร", color: "text-gray-500" },
 }
@@ -36,7 +36,8 @@ const trendConfig: Record<string, { icon: LucideIcon; label: string; color: stri
 const chanceIconConfig: Record<AdmissionResult["chance"], { icon: LucideIcon; color: string }> = {
   high:        { icon: CheckCircle2, color: "text-green-500" },
   competitive: { icon: AlertCircle,  color: "text-yellow-500" },
-  low:         { icon: XCircle,      color: "text-red-500" },
+  // Target แทน XCircle — โอกาสน้อยคือเป้าที่ต้องไปให้ถึง ไม่ใช่ผลลัพธ์ที่ผิดพลาด
+  low:         { icon: Target,       color: "text-slate-500" },
 }
 
 export function ResultCard({ result, onReset }: ResultCardProps) {
@@ -84,7 +85,7 @@ export function ResultCard({ result, onReset }: ResultCardProps) {
         {/* ── Gap badge ── */}
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-border/50 bg-gray-50 px-4 py-2.5">
           <span className="text-sm text-gray-600">ห่างจากคะแนนต่ำสุด</span>
-          <span className={cn("text-base font-bold tabular-nums sm:text-lg", gap >= 0 ? "text-green-600" : "text-red-500")}>
+          <span className={cn("text-base font-bold tabular-nums sm:text-lg", gap >= 0 ? "text-green-600" : "text-slate-500")}>
             {gap >= 0 ? "+" : ""}{gap.toFixed(1)} คะแนน
           </span>
         </div>

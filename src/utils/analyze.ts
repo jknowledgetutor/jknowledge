@@ -37,5 +37,6 @@ export const CHANCE_CONFIG: Record<
 > = {
   high:        { label: "โอกาสสูง",   bg: "bg-green-50",  text: "text-green-700",  border: "border-green-200" },
   competitive: { label: "แข่งขันได้", bg: "bg-yellow-50", text: "text-yellow-700", border: "border-yellow-200" },
-  low:         { label: "โอกาสน้อย", bg: "bg-red-50",    text: "text-red-700",    border: "border-red-200" },
+  // โอกาสน้อย = เป้าที่ต้องพุ่งไป ไม่ใช่สัญญาณเตือนภัย — ใช้โทน slate สงบ ไม่ตัดสิน (North Star "The First Friend")
+  low:         { label: "โอกาสน้อย", bg: "bg-slate-50",  text: "text-slate-600",  border: "border-slate-200" },
 }
