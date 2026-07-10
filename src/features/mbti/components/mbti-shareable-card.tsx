@@ -55,9 +55,17 @@ export const MBTIShareableCard = forwardRef<HTMLDivElement, Props>(
 
         {/* Type hero — center column */}
         <div className={cn(
-          "relative mt-12 flex flex-col items-center text-center",
+          "relative mt-8 flex flex-col items-center text-center",
           variant === "story" ? "gap-2" : "gap-1"
         )}>
+          {/* Plain <img>, not next/image — html-to-image captures raw <img> tags most reliably */}
+          <img
+            src={`/mbti/${profile.type.toLowerCase()}.svg`}
+            alt=""
+            width={variant === "story" ? 280 : 200}
+            height={variant === "story" ? 280 : 200}
+            className={variant === "story" ? "h-[280px] w-[280px]" : "h-[200px] w-[200px]"}
+          />
           <span className="text-2xl font-medium text-gray-500">บุคลิกของฉัน</span>
           <div className={cn(
             "font-black tracking-tight",

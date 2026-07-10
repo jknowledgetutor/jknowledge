@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react"
 import { cn } from "@/lib/utils"
 import { getMBTIProfile } from "@/data/mbti-types"
 import { Sparkles } from "lucide-react"
+import { MBTICharacter } from "./mbti-character"
 import type { MBTIType } from "@/types/mbti"
 
 /** Short Thai descriptor revealed alongside each letter */
@@ -21,7 +22,7 @@ const LETTER_LABEL: Record<string, string> = {
 const FIRST_DELAY = 700   // pause before first letter
 const STEP        = 650   // gap between letters
 const MERGE_GAP   = 500   // pause before letters merge into the type
-const HOLD        = 1100  // hold the final type before handing off to the card
+const HOLD        = 1900  // hold the final type + character before handing off to the card
 
 interface MBTIRevealProps {
   type:   MBTIType
@@ -104,12 +105,24 @@ export function MBTIReveal({ type, onDone }: MBTIRevealProps) {
         })}
       </div>
 
-      {merged && (
-        <div className="mt-6 text-center animate-in fade-in duration-500">
-          <p className="animate-pulse text-sm font-semibold text-gray-500 mb-1">คุณคือ…</p>
-          {profile && (
+      {merged && profile && (
+        <div className="mt-2 flex flex-col items-center text-center">
+          {/* Character portrait — the payoff moment, glows in just after the letters settle */}
+          <div
+            className="relative animate-in fade-in zoom-in-75 duration-700"
+            style={{ animationDelay: "250ms", animationFillMode: "both" }}
+          >
+            <div className="absolute inset-0 -z-10 animate-pulse rounded-full bg-green-200/50 blur-2xl" />
+            <MBTICharacter type={profile.type} size={144} className="h-36 w-36" />
+          </div>
+
+          <div
+            className="mt-3 animate-in fade-in duration-500"
+            style={{ animationDelay: "550ms", animationFillMode: "both" }}
+          >
+            <p className="animate-pulse text-sm font-semibold text-gray-500 mb-1">คุณคือ…</p>
             <p className="text-lg font-bold text-gray-800">"{profile.nickname}"</p>
-          )}
+          </div>
         </div>
       )}
 

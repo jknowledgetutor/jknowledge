@@ -54,11 +54,26 @@ export type FacultyRecommendation = {
 /** 4 meta-groups from the 16personalities framework */
 export type MBTIRole = "Analyst" | "Diplomat" | "Sentinel" | "Explorer"
 
-export const MBTI_ROLE_META: Record<MBTIRole, { label: string; color: string; bg: string }> = {
-  Analyst:  { label: "นักวิเคราะห์", color: "text-purple-700", bg: "bg-purple-50 border-purple-200" },
-  Diplomat: { label: "นักการทูต",    color: "text-teal-700",   bg: "bg-teal-50   border-teal-200"   },
-  Sentinel: { label: "ผู้พิทักษ์",   color: "text-blue-700",   bg: "bg-blue-50   border-blue-200"   },
-  Explorer: { label: "นักสำรวจ",     color: "text-amber-700",  bg: "bg-amber-50  border-amber-200"  },
+interface MBTIRoleMeta {
+  label: string
+  color: string
+  bg: string
+  /** Blurred backdrop behind the character portrait — role-coded (purple/green/blue/yellow) */
+  glow: string
+  /** Sparkle accent colors around the character, brightest first */
+  sparkleMain: string
+  sparkleSoft: string
+}
+
+export const MBTI_ROLE_META: Record<MBTIRole, MBTIRoleMeta> = {
+  Analyst:  { label: "นักวิเคราะห์", color: "text-purple-700", bg: "bg-purple-50 border-purple-200",
+              glow: "bg-purple-200/60",  sparkleMain: "text-purple-400",  sparkleSoft: "text-purple-300"  },
+  Diplomat: { label: "นักการทูต",    color: "text-teal-700",   bg: "bg-teal-50   border-teal-200",
+              glow: "bg-emerald-200/60", sparkleMain: "text-emerald-400", sparkleSoft: "text-emerald-300" },
+  Sentinel: { label: "ผู้พิทักษ์",   color: "text-blue-700",   bg: "bg-blue-50   border-blue-200",
+              glow: "bg-blue-200/60",    sparkleMain: "text-blue-400",    sparkleSoft: "text-blue-300"    },
+  Explorer: { label: "นักสำรวจ",     color: "text-amber-700",  bg: "bg-amber-50  border-amber-200",
+              glow: "bg-amber-200/60",   sparkleMain: "text-amber-400",   sparkleSoft: "text-amber-300"   },
 }
 
 export interface MBTIProfile {

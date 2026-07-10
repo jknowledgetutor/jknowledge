@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import Link from "next/link"
 import { cn } from "@/lib/utils"
 import { Check, AlertCircle, Brain, ArrowRight } from "lucide-react"
 import { mbtiQuestions } from "@/data/mbti-questions"
@@ -22,8 +23,10 @@ import { useSessionSeed } from "../hooks/use-session-seed"
 import { MBTIResultCard } from "./mbti-result-card"
 import { MBTIReveal } from "./mbti-reveal"
 import { saveQuizResult } from "../actions/save-result"
+import { getLastMBTIResultAction, type LastMBTIResultSummary } from "../actions/get-last-result"
 import { trackMBTIStart, trackMBTIComplete, trackMBTIRestart } from "@/lib/analytics"
-import type { MBTIAnswer, MBTIDimension, MBTIQuestion, MBTIResult } from "@/types/mbti"
+import { MBTICharacter } from "./mbti-character"
+import type { MBTIAnswer, MBTIDimension, MBTIQuestion, MBTIResult, MBTIType } from "@/types/mbti"
 
 // ── Scale config ──────────────────────────────────────────────────────────────
 
@@ -74,6 +77,9 @@ export function MBTIQuiz() {
   const [celebration, setCelebration]     = useState<{ dim: MBTIDimension; label: string } | null>(null)
   // intro screen before quiz starts
   const [started, setStarted]             = useState(false)
+  // previously-saved result, restored from localStorage — lets guests view
+  // their last result instead of being forced to retake the whole quiz
+  const [resumeInfo, setResumeInfo]       = useState<LastMBTIResultSummary | null>(null)
 
   const answeredCount = answered.length
   const currentQ      = pool.length > 0 ? pickNextQuestion(pool, progress) : null
@@ -99,6 +105,22 @@ export function MBTIQuiz() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot session build
     setPool(pickQuestionsForSession(mbtiQuestions, sessionSeed))
   }, [sessionSeed, pool.length])
+
+  // Check for a previously-saved result (only relevant before the quiz starts)
+  useEffect(() => {
+    let id: string | null = null
+    try { id = localStorage.getItem("mbti_result_id") } catch { /* storage blocked */ }
+    if (!id) return
+    getLastMBTIResultAction(id)
+      .then((info) => {
+        if (info) {
+          setResumeInfo(info)
+        } else {
+          try { localStorage.removeItem("mbti_result_id") } catch { /* storage blocked */ }
+        }
+      })
+      .catch(() => {})
+  }, [])
 
   // Keep handleNextRef up-to-date every render
   useEffect(() => { handleNextRef.current = handleNext })
@@ -257,6 +279,29 @@ export function MBTIQuiz() {
   if (!started) {
     return (
       <div className="mx-auto max-w-lg">
+        {/* Resume banner — only shows when a previous result is found in localStorage */}
+        {resumeInfo && (
+          <div className="mb-4 flex items-center gap-3 rounded-2xl border border-green-200 bg-green-50 p-4">
+            <MBTICharacter
+              type={resumeInfo.type as MBTIType}
+              size={56}
+              className="h-14 w-14 shrink-0"
+            />
+            <div className="min-w-0 flex-1">
+              <p className="text-xs text-green-700/80">ครั้งก่อนคุณเป็น</p>
+              <p className="truncate text-sm font-bold text-green-900">
+                {resumeInfo.type} · &ldquo;{resumeInfo.nickname}&rdquo;
+              </p>
+            </div>
+            <Link
+              href={`/result/${resumeInfo.id}`}
+              className="shrink-0 rounded-xl bg-green-600 px-3 py-2 text-xs font-semibold text-white hover:bg-green-700 transition-colors"
+            >
+              ดูผลอีกครั้ง
+            </Link>
+          </div>
+        )}
+
         <div className="rounded-2xl border border-gray-200 bg-white p-8">
 
           {/* Icon */}

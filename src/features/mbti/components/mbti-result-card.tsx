@@ -10,9 +10,10 @@ import { dimensionStrength, getDimensionBreakdown } from "@/utils/mbti"
 import type { MBTIResult } from "@/types/mbti"
 import { MBTI_ROLE_META } from "@/types/mbti"
 import { useToast } from "@/components/ui/toaster"
-import { Check, X, BarChart2, GraduationCap, Briefcase, AlertTriangle, Link2, Share2, BookOpen } from "lucide-react"
+import { Check, X, BarChart2, GraduationCap, Briefcase, AlertTriangle, Link2, Share2, BookOpen, Sparkles } from "lucide-react"
 import { MBTIFacultyList, MBTIFacultyListCTA } from "./mbti-faculty-list"
 import { MBTIPersonalInsight } from "./mbti-personal-insight"
+import { MBTICharacter } from "./mbti-character"
 
 interface MBTIResultCardProps {
   result:    MBTIResult
@@ -22,10 +23,10 @@ interface MBTIResultCardProps {
 }
 
 const DIM_FULL_LABELS: Record<string, string> = {
-  E: "Extraversion", I: "Introversion",
-  S: "Sensing",      N: "iNtuition",
-  T: "Thinking",     F: "Feeling",
-  J: "Judging",      P: "Perceiving",
+  E: "ได้พลังจากผู้คน",   I: "ได้พลังจากโลกภายใน",
+  S: "ยึดความเป็นจริง",   N: "เชื่อในสัญชาตญาณ",
+  T: "ตัดสินด้วยเหตุผล",  F: "ตัดสินด้วยความรู้สึก",
+  J: "ชอบความเป็นระเบียบ", P: "ยืดหยุ่นเปิดกว้าง",
 }
 
 interface DimBarProps {
@@ -86,13 +87,31 @@ export function MBTIResultCard({ result, onRestart, resultId }: MBTIResultCardPr
   if (!profile) return null
   const breakdown = getDimensionBreakdown(scores)
   const hasEdge   = breakdown.some((b) => b.edge)
+  const roleMeta  = MBTI_ROLE_META[profile.role]
 
   return (
     <div className="mx-auto max-w-xl space-y-5">
       {/* Type header */}
       <div className="rounded-2xl border-2 border-green-200 bg-green-50 p-6 text-center shadow-sm">
-        <profile.icon className={cn("mx-auto h-12 w-12", profile.color)} />
-        <div className="mt-3">
+        <div className="relative mx-auto flex h-44 w-44 items-center justify-center">
+          <div className={cn("absolute inset-0 rounded-full blur-2xl", roleMeta.glow)} />
+          <Sparkles
+            className={cn("absolute -right-1 top-4 h-4 w-4 motion-safe:animate-idle-breathe", roleMeta.sparkleMain)}
+            style={{ animationDelay: "0.4s" }}
+          />
+          <Sparkles
+            className={cn("absolute -left-1 bottom-8 h-3.5 w-3.5 motion-safe:animate-idle-breathe", roleMeta.sparkleSoft)}
+            style={{ animationDelay: "1.1s" }}
+          />
+          <MBTICharacter
+            type={profile.type}
+            size={160}
+            priority
+            playful
+            className="relative h-40 w-40"
+          />
+        </div>
+        <div className="mt-1">
           <span className={cn("text-4xl font-black tracking-wide", profile.color)}>
             {profile.type}
           </span>
@@ -124,17 +143,12 @@ export function MBTIResultCard({ result, onRestart, resultId }: MBTIResultCardPr
           )}
 
           {/* Role badge */}
-          {(() => {
-            const roleMeta = MBTI_ROLE_META[profile.role]
-            return (
-              <span className={cn(
-                "mt-3 inline-block rounded-full border px-3 py-1 text-xs font-semibold",
-                roleMeta.bg, roleMeta.color
-              )}>
-                {roleMeta.label}
-              </span>
-            )
-          })()}
+          <span className={cn(
+            "mt-3 inline-block rounded-full border px-3 py-1 text-xs font-semibold",
+            roleMeta.bg, roleMeta.color
+          )}>
+            {roleMeta.label}
+          </span>
         </div>
       </div>
 

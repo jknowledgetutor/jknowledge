@@ -247,6 +247,23 @@
   50%      { transform: scale(1.06); opacity: 0.85; }
 }
 
+/* Character portrait idle bob — playful float + tilt loop for MBTI hero
+   art. Livelier than idle-breathe on purpose: this is spotlight art, not
+   a muted empty-state icon. */
+@keyframes character-float {
+  0%, 100% { transform: translateY(0)    rotate(-1.5deg); }
+  50%      { transform: translateY(-8px) rotate(1.5deg);  }
+}
+
+/* Character tap wiggle — one-shot squash + rotate, fires on click/tap */
+@keyframes character-wiggle {
+  0%   { transform: scale(1, 1)       rotate(0deg); }
+  20%  { transform: scale(0.92, 1.08) rotate(-8deg); }
+  45%  { transform: scale(1.06, 0.94) rotate(7deg); }
+  70%  { transform: scale(0.97, 1.03) rotate(-4deg); }
+  100% { transform: scale(1, 1)       rotate(0deg); }
+}
+
 @layer utilities {
   .animate-step-reveal {
     animation: step-reveal 220ms var(--ease-out-expo) both;
@@ -295,6 +312,13 @@
   /* Idle breathing — pair with motion-safe: usage */
   .animate-idle-breathe {
     animation: idle-breathe 3s ease-in-out infinite;
+  }
+  /* MBTI character spotlight — pair with motion-safe: usage */
+  .animate-character-float {
+    animation: character-float 2.6s ease-in-out infinite;
+  }
+  .animate-character-wiggle {
+    animation: character-wiggle 550ms var(--ease-out-expo);
   }
 }
 
