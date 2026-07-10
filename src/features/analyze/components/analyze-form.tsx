@@ -514,7 +514,7 @@ export function AnalyzeForm({ universities, filterYear }: AnalyzeFormProps) {
         )}
       </div>
       <div className="mb-6 flex items-center gap-2">
-        {(["เลือกคณะ", "กรอกคะแนน", "ผลวิเคราะห์"] as const).map((label, i) => {
+        {(["เลือกคณะ", "กรอกคะแนน", "ผลลัพธ์"] as const).map((label, i) => {
           const step = i + 1
           const done    = currentStep > step
           const active  = currentStep === step
@@ -734,10 +734,10 @@ export function AnalyzeForm({ universities, filterYear }: AnalyzeFormProps) {
               {isAnalyzing ? (
                 <span className="flex items-center justify-center gap-2">
                   <Spinner />
-                  กำลังวิเคราะห์...
+                  กำลังเช็กให้...
                 </span>
               ) : (
-                "วิเคราะห์โอกาสรับ →"
+                "ดูโอกาสติดของฉัน →"
               )}
             </Button>
           )}
@@ -757,7 +757,7 @@ export function AnalyzeForm({ universities, filterYear }: AnalyzeFormProps) {
             <div className="flex h-full min-h-[280px] flex-col items-center justify-center gap-3 rounded-2xl border border-gray-200 bg-white p-8 text-center text-gray-400">
               <BarChart2 className="h-12 w-12 text-gray-300" />
               <div>
-                <p className="text-sm font-medium">ผลวิเคราะห์จะแสดงที่นี่</p>
+                <p className="text-sm font-medium">ผลลัพธ์จะแสดงที่นี่</p>
                 <p className="mt-1 text-xs text-gray-300">
                   เลือกคณะและกรอกคะแนนเพื่อเริ่ม
                 </p>
@@ -765,7 +765,7 @@ export function AnalyzeForm({ universities, filterYear }: AnalyzeFormProps) {
               {isAnalyzing && (
                 <div className="flex items-center gap-2 text-sm text-green-600">
                   <Spinner />
-                  <span className="text-green-600">กำลังวิเคราะห์...</span>
+                  <span className="text-green-600">กำลังเช็กให้...</span>
                 </div>
               )}
             </div>
