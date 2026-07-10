@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
 import Header from "@/components/layout/header"
+import { SiteFooter } from "@/components/layout/site-footer"
 import { MBTIQuiz } from "@/features/mbti/components/mbti-quiz"
 import { Brain } from "lucide-react"
 
@@ -20,9 +21,7 @@ export default function MBTIPage() {
         </div>
       </main>
 
-      <footer className="border-t border-gray-100 bg-white px-4 py-6 text-center text-sm text-gray-500">
-        © 2026 Jknowledge · แบบทดสอบ MBTI อ้างอิงจากทฤษฎีของ Myers-Briggs Type Indicator
-      </footer>
+      <SiteFooter />
     </div>
   )
 }

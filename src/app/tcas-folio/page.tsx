@@ -1,6 +1,7 @@
 import type { Metadata } from "next"
 import { cookies } from "next/headers"
 import Header from "@/components/layout/header"
+import { SiteFooter } from "@/components/layout/site-footer"
 import { TcasFolioPlayer } from "@/features/tcas-folio/components/tcas-folio-player"
 import { TCAS_FOLIO_PDF, TCAS_FOLIO_EPISODES } from "@/features/tcas-folio/data/content"
 import { Briefcase } from "lucide-react"
@@ -51,9 +52,7 @@ export default async function TcasFolioPage() {
         </div>
       </main>
 
-      <footer className="border-t border-gray-100 bg-white px-4 py-6 text-center text-sm text-gray-400">
-        <p>© 2026 Jknowledge · เนื้อหาเพื่อการศึกษา ใช้ประกอบการเตรียมพอร์ตโฟลิโอเท่านั้น</p>
-      </footer>
+      <SiteFooter />
     </div>
   )
 }

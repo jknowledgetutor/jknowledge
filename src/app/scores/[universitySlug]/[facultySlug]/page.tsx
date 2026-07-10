@@ -2,6 +2,7 @@ import { notFound } from "next/navigation"
 import type { Metadata } from "next"
 import Link from "next/link"
 import Header from "@/components/layout/header"
+import { SiteFooter } from "@/components/layout/site-footer"
 import { ScoreTable } from "@/features/scores/components/score-table"
 import { ScoreHistoryChartLazy as ScoreHistoryChart } from "@/features/scores/components/score-history-chart-lazy"
 import { WeightBreakdown } from "@/features/scores/components/weight-breakdown"
@@ -272,9 +273,7 @@ export default async function FacultyScorePage({ params }: Props) {
         </div>
       </main>
 
-      <footer className="border-t border-gray-100 bg-white px-4 py-6 text-center text-sm text-gray-400">
-        <p>© 2026 Jknowledge · ข้อมูลทั้งหมดเป็นอ้างอิงจากเว็บไซต์ mytcas · เป็นเพียงการประมาณการ ไม่ใช่ผลลัพธ์ที่รับประกันการสอบติด</p>
-      </footer>
+      <SiteFooter />
     </div>
   )
 }

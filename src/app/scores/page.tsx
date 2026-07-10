@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
 import Header from "@/components/layout/header"
+import { SiteFooter } from "@/components/layout/site-footer"
 import { UniversityGrid } from "@/features/scores/components/university-grid"
 import { getUniversitiesWithStats } from "@/server/queries"
 import { Landmark } from "lucide-react"
@@ -57,9 +58,7 @@ export default async function ScoresPage() {
         </div>
       </main>
 
-      <footer className="border-t border-gray-100 bg-white px-4 py-6 text-center text-sm text-gray-500">
-        <p>© 2026 Jknowledge · ข้อมูลทั้งหมดเป็นอ้างอิงจากเว็บไซต์ mytcas · เป็นเพียงการประมาณการ ไม่ใช่ผลลัพธ์ที่รับประกันการสอบติด</p>
-      </footer>
+      <SiteFooter />
     </div>
   )
 }

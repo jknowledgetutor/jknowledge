@@ -2,12 +2,14 @@ import { notFound } from "next/navigation"
 import type { Metadata } from "next"
 import Link from "next/link"
 import Header from "@/components/layout/header"
+import { SiteFooter } from "@/components/layout/site-footer"
 import { getMBTIProfileByType } from "@/server/mbti-queries"
 import { cn } from "@/lib/utils"
 import { MBTI_ROLE_META } from "@/types/mbti"
 import { Breadcrumb } from "@/components/ui/breadcrumb"
-import { Check, X, Brain, BarChart2, GraduationCap, Briefcase, BookOpen, AlertTriangle, Share2 } from "lucide-react"
+import { Check, X, Brain, BarChart2, GraduationCap, Briefcase, BookOpen, AlertTriangle, Share2, Sparkles } from "lucide-react"
 import { MBTIFacultyList, MBTIFacultyListCTA } from "@/features/mbti/components/mbti-faculty-list"
+import { MBTICharacter } from "@/features/mbti/components/mbti-character"
 
 interface Props {
   params: Promise<{ type: string }>
@@ -49,6 +51,7 @@ export default async function MBTITypePage({ params }: Props) {
   const { type } = await params
   const profile = await getMBTIProfileByType(type)
   if (!profile) notFound()
+  const roleMeta = MBTI_ROLE_META[profile.role]
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -66,8 +69,25 @@ export default async function MBTITypePage({ params }: Props) {
             </div>
 
             <div className="text-center">
-              <profile.icon className={cn("mx-auto h-16 w-16", profile.color)} />
-              <div className="mt-4">
+              <div className="relative mx-auto flex h-56 w-56 items-center justify-center">
+                <div className={cn("absolute inset-0 rounded-full blur-2xl", roleMeta.glow)} />
+                <Sparkles
+                  className={cn("absolute -right-1 top-6 h-5 w-5 motion-safe:animate-idle-breathe", roleMeta.sparkleMain)}
+                  style={{ animationDelay: "0.4s" }}
+                />
+                <Sparkles
+                  className={cn("absolute -left-2 bottom-10 h-4 w-4 motion-safe:animate-idle-breathe", roleMeta.sparkleSoft)}
+                  style={{ animationDelay: "1.1s" }}
+                />
+                <MBTICharacter
+                  type={profile.type}
+                  size={208}
+                  priority
+                  playful
+                  className="relative h-52 w-52"
+                />
+              </div>
+              <div className="mt-2">
                 <h1 className={cn("text-5xl font-black tracking-wide", profile.color)}>
                   {profile.type}
                 </h1>
@@ -76,17 +96,12 @@ export default async function MBTITypePage({ params }: Props) {
                 </p>
                 <p className="mt-2 text-sm text-gray-500">{profile.tagline}</p>
                 {/* Role badge */}
-                {(() => {
-                  const roleMeta = MBTI_ROLE_META[profile.role]
-                  return (
-                    <span className={cn(
-                      "mt-3 inline-block rounded-full border px-3 py-1 text-xs font-semibold",
-                      roleMeta.bg, roleMeta.color
-                    )}>
-                      {roleMeta.label}
-                    </span>
-                  )
-                })()}
+                <span className={cn(
+                  "mt-3 inline-block rounded-full border px-3 py-1 text-xs font-semibold",
+                  roleMeta.bg, roleMeta.color
+                )}>
+                  {roleMeta.label}
+                </span>
               </div>
 
               {/* Strengths */}
@@ -157,10 +172,10 @@ export default async function MBTITypePage({ params }: Props) {
                   J: "bg-green-100 text-green-800", P: "bg-teal-100 text-teal-800",
                 }
                 const labels: Record<string, string> = {
-                  E: "Extraversion", I: "Introversion",
-                  S: "Sensing", N: "iNtuition",
-                  T: "Thinking", F: "Feeling",
-                  J: "Judging", P: "Perceiving",
+                  E: "ได้พลังจากผู้คน", I: "ได้พลังจากโลกภายใน",
+                  S: "ยึดความเป็นจริง", N: "เชื่อในสัญชาตญาณ",
+                  T: "ตัดสินด้วยเหตุผล", F: "ตัดสินด้วยความรู้สึก",
+                  J: "ชอบความเป็นระเบียบ", P: "ยืดหยุ่นเปิดกว้าง",
                 }
                 return (
                   <div
@@ -262,9 +277,7 @@ export default async function MBTITypePage({ params }: Props) {
         </div>
       </main>
 
-      <footer className="border-t border-gray-100 bg-white px-4 py-6 text-center text-sm text-gray-400">
-        © 2026 Jknowledge · แบบทดสอบ MBTI อ้างอิงจากทฤษฎีของ Myers-Briggs Type Indicator
-      </footer>
+      <SiteFooter />
     </div>
   )
 }

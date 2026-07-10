@@ -2,6 +2,7 @@ import { notFound } from "next/navigation"
 import Link from "next/link"
 import type { Metadata } from "next"
 import Header from "@/components/layout/header"
+import { SiteFooter } from "@/components/layout/site-footer"
 import { Breadcrumb } from "@/components/ui/breadcrumb"
 import { prisma } from "@/lib/prisma"
 import { getMBTIProfileByType } from "@/server/mbti-queries"
@@ -203,9 +204,7 @@ export default async function ResultPage({ params }: Props) {
         </div>
       </main>
 
-      <footer className="border-t border-gray-100 bg-white px-4 py-6 text-center text-xs text-gray-400">
-        © 2026 Jknowledge · แบบทดสอบ MBTI อ้างอิงจากทฤษฎีของ Myers-Briggs
-      </footer>
+      <SiteFooter />
     </div>
   )
 }

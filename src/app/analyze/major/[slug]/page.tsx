@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import Header from "@/components/layout/header"
+import { SiteFooter } from "@/components/layout/site-footer"
 import { AnalyzeSubNav } from "@/components/layout/analyze-sub-nav"
 import { MajorComparisonTable } from "@/features/compare/components/major-comparison-table"
 import { MajorComparisonChartLazy } from "@/features/compare/components/major-comparison-chart-lazy"
@@ -188,9 +189,7 @@ export default async function MajorPage({ params }: PageProps) {
         </div>
       </main>
 
-      <footer className="border-t border-gray-100 bg-white px-4 py-6 text-center text-sm text-gray-400">
-        <p>© 2026 Jknowledge · ข้อมูลทั้งหมดเป็นอ้างอิงจากเว็บไซต์ mytcas · เป็นเพียงการประมาณการ ไม่ใช่ผลลัพธ์ที่รับประกันการสอบติด</p>
-      </footer>
+      <SiteFooter />
 
       <script
         type="application/ld+json"
