@@ -217,6 +217,60 @@ export const getFacultyRequirement = unstable_cache(
   { revalidate: 3600, tags: ["faculties"] }
 )
 
+// ── Batch compare slot hydration ──────────────────────────────────────────────
+// Meta + requirement for every slot in one query, instead of 2 calls/faculty.
+
+export interface CompareSlotData {
+  id:           string
+  name:         string
+  program:      string
+  majorName?:   string
+  detail?:      string
+  universityId: string
+  requirement:  RequirementData | null
+}
+
+export async function getCompareSlots(facultyIds: string[]): Promise<CompareSlotData[]> {
+  const ids = [...new Set(facultyIds.filter(Boolean))]
+  if (!ids.length) return []
+
+  const rows = await prisma.faculty.findMany({
+    where:  { id: { in: ids } },
+    select: {
+      id:           true,
+      universityId: true,
+      name:         true,
+      program:      true,
+      majorName:    true,
+      detail:       true,
+      requirement:  { select: { year: true, weights: true, estMinScore: true } },
+    },
+  })
+
+  const byId = new Map(rows.map((r) => [r.id, r]))
+
+  // Preserve slot order from the caller; drop ids with no matching faculty.
+  return ids.flatMap((id) => {
+    const r = byId.get(id)
+    if (!r) return []
+    return [{
+      id:           r.id,
+      universityId: r.universityId,
+      name:         r.name,
+      program:      normalizeProgram(r.program),
+      majorName:    normalizeMajor(r.majorName) || undefined,
+      detail:       normalizeDetail(r.detail, r.name) || undefined,
+      requirement:  r.requirement
+        ? {
+            year:        r.requirement.year,
+            weights:     r.requirement.weights as Record<string, number>,
+            estMinScore: r.requirement.estMinScore ?? null,
+          }
+        : null,
+    }]
+  })
+}
+
 // ── Faculty + Scores (for Analyze action) ────────────────────────────────────
 
 // NOTE: include facultyId in keyParts so each id gets its own cache entry.
@@ -654,35 +708,5 @@ export type PredictionHistoryItem = {
   }
 }
 
-// Not cached — user-specific, changes on each prediction.
-// Single nested query: get the user and their 20 latest predictions in 1 roundtrip.
-export async function getDashboardHistory(clerkId: string): Promise<PredictionHistoryItem[]> {
-  const user = await prisma.user.findUnique({
-    where:  { clerkId },
-    select: {
-      predictions: {
-        take:    20,
-        orderBy: { createdAt: "desc" },
-        select: {
-          id: true, userScore: true, chance: true, gap: true, createdAt: true,
-          faculty: {
-            select: {
-              id: true, name: true, program: true, majorName: true, detail: true,
-              university: { select: { name: true, slug: true, color: true } },
-            },
-          },
-        },
-      },
-    },
-  })
-  if (!user) return []
-
-  return user.predictions.map((r) => ({
-    id:        r.id,
-    userScore: r.userScore,
-    chance:    r.chance as "high" | "competitive" | "low",
-    gap:       r.gap,
-    createdAt: r.createdAt,
-    faculty:   r.faculty,
-  }))
-}
+// Consolidated into getDashboardPageData (src/server/dashboard-queries.ts), which
+// fetches the user + predictions in the same query it needs for other dashboard data.

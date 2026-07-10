@@ -20,7 +20,7 @@ import { CompareShareButton } from "./compare-share-button"
 import {
   getFacultyRequirementAction,
   getMultipleAnalysisAction,
-  getFacultyMetaAction,
+  getCompareSlotsAction,
 } from "@/server/actions"
 import { weightsToSubjects, calculateWeightedScore } from "@/lib/subjects"
 import { trackCompareAdd, trackCompareSubmit } from "@/lib/analytics"
@@ -90,24 +90,6 @@ export function CompareClient({ universities, filterYear }: CompareClientProps) 
     if (hydrated) return
     const urlIds = searchParams.get("ids")?.split(",").filter(Boolean) ?? []
 
-    async function loadSlotFromId(facultyId: string): Promise<SlotState> {
-      const meta = await getFacultyMetaAction(facultyId)
-      if (!meta) return emptySlot()
-      const requirement = await getFacultyRequirementAction(facultyId)
-      return {
-        facultyId,
-        universityId: meta.universityId,
-        facultyMeta: {
-          id:        meta.id,
-          name:      meta.name,
-          program:   meta.program,
-          majorName: meta.majorName,
-          detail:    meta.detail,
-        },
-        requirement,
-      }
-    }
-
     async function hydrate() {
       // Prefer URL params over sessionStorage so a shared link wins.
       let ids: (string | null)[] = []
@@ -133,12 +115,27 @@ export function CompareClient({ universities, filterYear }: CompareClientProps) 
       // Pad to at least COMPARE_MIN_SLOTS
       while (ids.length < COMPARE_MIN_SLOTS) ids.push(null)
 
-      const nextSlots: SlotState[] = await Promise.all(
-        ids.map(async (id) => {
-          if (!id) return emptySlot()
-          return loadSlotFromId(id)
-        })
-      )
+      const truthyIds = ids.filter((id): id is string => !!id)
+      const slotData  = truthyIds.length ? await getCompareSlotsAction(truthyIds) : []
+      const byId      = new Map(slotData.map((d) => [d.id, d]))
+
+      const nextSlots: SlotState[] = ids.map((id) => {
+        if (!id) return emptySlot()
+        const data = byId.get(id)
+        if (!data) return emptySlot()
+        return {
+          facultyId:    id,
+          universityId: data.universityId,
+          facultyMeta: {
+            id:        data.id,
+            name:      data.name,
+            program:   data.program,
+            majorName: data.majorName,
+            detail:    data.detail,
+          },
+          requirement: data.requirement,
+        }
+      })
 
       setSlots(nextSlots)
       if (Object.keys(scoresFromStorage).length) setSubjectScores(scoresFromStorage)
