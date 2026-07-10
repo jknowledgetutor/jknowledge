@@ -4,6 +4,7 @@ import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 const isProtectedRoute = createRouteMatcher([
   "/dashboard(.*)",
   "/profile(.*)",   // custom profile page
+  "/admin(.*)",     // signed-in gate; admin role enforced in requireAdmin()
 ]);
 
 export default clerkMiddleware(async (auth, request) => {

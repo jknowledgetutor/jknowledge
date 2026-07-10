@@ -6,11 +6,12 @@ import { usePathname } from "next/navigation"
 import { Lock } from "lucide-react"
 import { buttonVariants } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import { Show } from "@clerk/nextjs"
+import { Show, useUser } from "@clerk/nextjs"
 import { MobileMenu } from "./mobile-menu"
 import { ProfileAvatarLink } from "./profile-avatar-link"
 import { NavDropdown } from "./nav-dropdown"
 import { withRedirect } from "@/features/auth/lib/validation"
+import { isAdmin } from "@/lib/is-admin"
 
 // Flat links shown to the right of the วิเคราะห์ dropdown. The analyze family
 // is a separate item rendered as <NavDropdown>.
@@ -26,6 +27,8 @@ function isLinkActive(pathname: string, href: string): boolean {
 
 export default function Header() {
   const pathname = usePathname()
+  const { user } = useUser()
+  const admin = isAdmin(user)
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-border/50 bg-white/90 backdrop-blur-sm">
@@ -75,6 +78,17 @@ export default function Header() {
               บันทึกของฉัน
             </Link>
           </Show>
+          {admin && (
+            <Link
+              href="/admin"
+              className={cn(
+                "transition-colors hover:text-green-600",
+                pathname.startsWith("/admin") && "text-green-600 font-semibold"
+              )}
+            >
+              Admin
+            </Link>
+          )}
         </nav>
 
         {/* Right side */}
