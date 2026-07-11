@@ -7,9 +7,10 @@ import { Breadcrumb } from "@/components/ui/breadcrumb"
 import { getResultPageData } from "@/server/result-queries"
 import { MBTI_ROLE_META } from "@/types/mbti"
 import { MBTIFacultyList, MBTIFacultyListCTA } from "@/features/mbti/components/mbti-faculty-list"
+import { MBTICharacter } from "@/features/mbti/components/mbti-character"
 import { cn } from "@/lib/utils"
 import { getDimensionBreakdown } from "@/utils/mbti"
-import { Brain, GraduationCap, BarChart2, ArrowRight, AlertTriangle } from "lucide-react"
+import { Brain, GraduationCap, BarChart2, ArrowRight, AlertTriangle, Check, X, Sparkles } from "lucide-react"
 
 interface Props {
   params: Promise<{ id: string }>
@@ -76,6 +77,20 @@ export default async function ResultPage({ params }: Props) {
 
             <div className="mt-5 text-center">
               <div className="text-xs font-medium text-gray-400">ผลลัพธ์ MBTI</div>
+
+              <div className="relative mx-auto mt-2 flex h-36 w-36 items-center justify-center">
+                <div className={cn("absolute inset-0 rounded-full blur-2xl", roleMeta.glow)} />
+                <Sparkles
+                  className={cn("absolute -right-1 top-3 h-4 w-4 motion-safe:animate-idle-breathe", roleMeta.sparkleMain)}
+                  style={{ animationDelay: "0.4s" }}
+                />
+                <Sparkles
+                  className={cn("absolute -left-1 bottom-6 h-3.5 w-3.5 motion-safe:animate-idle-breathe", roleMeta.sparkleSoft)}
+                  style={{ animationDelay: "1.1s" }}
+                />
+                <MBTICharacter type={profile.type} size={130} priority className="relative h-32 w-32" />
+              </div>
+
               <h1 className={cn("mt-1 text-6xl font-black tracking-wide", profile.color)}>
                 {profile.type}
               </h1>
@@ -163,6 +178,43 @@ export default async function ResultPage({ params }: Props) {
               บุคลิกภาพ
             </div>
             <p className="text-sm leading-relaxed text-gray-700">{profile.description}</p>
+          </div>
+
+          {/* Strengths & growth areas */}
+          <div className="space-y-4 rounded-2xl border border-gray-200 bg-white p-5">
+            <div>
+              <p className="mb-2.5 flex items-center gap-1.5 text-xs font-semibold text-green-700">
+                <Check className="h-3.5 w-3.5" /> จุดแข็ง
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {profile.strengths.map((s) => (
+                  <span
+                    key={s}
+                    className="inline-flex items-center gap-1 rounded-full bg-green-50 px-3 py-1 text-xs font-medium text-green-700"
+                  >
+                    {s}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div className="border-t border-gray-100" />
+
+            <div>
+              <p className="mb-2.5 flex items-center gap-1.5 text-xs font-semibold text-orange-600">
+                <X className="h-3.5 w-3.5" /> จุดที่ควรพัฒนา
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {profile.weaknesses.map((w) => (
+                  <span
+                    key={w}
+                    className="inline-flex items-center gap-1 rounded-full bg-orange-50 px-3 py-1 text-xs font-medium text-orange-700"
+                  >
+                    {w}
+                  </span>
+                ))}
+              </div>
+            </div>
           </div>
 
           {/* Faculty recommendations from real DB */}
