@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useTransition, useMemo, useEffect, useCallback } from "react"
-import { useAuth } from "@clerk/nextjs"
+import { useAuth } from "@/features/auth/components/auth-provider"
 import { useToast } from "@/components/ui/toaster"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"

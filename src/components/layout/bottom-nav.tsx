@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { Home, BarChart2, Landmark, Brain, LayoutDashboard, Briefcase, Lock } from "lucide-react"
-import { useAuth } from "@clerk/nextjs"
+import { useAuth } from "@/features/auth/components/auth-provider"
 import { cn } from "@/lib/utils"
 
 interface NavItem {

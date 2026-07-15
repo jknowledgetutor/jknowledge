@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { useUser } from "@clerk/nextjs"
+import { useAuth } from "@/features/auth/components/auth-provider"
 
 const GUEST_SEED_KEY = "mbti_guest_seed"
 
@@ -9,7 +9,7 @@ const GUEST_SEED_KEY = "mbti_guest_seed"
  * Returns a stable per-user seed string used to deterministically select the
  * question subset for the quiz session.
  *
- *   • Signed-in users → Clerk userId (stable across devices)
+ *   • Signed-in users → Supabase userId (stable across devices)
  *   • Guests          → long-lived localStorage UUID (stable on this device)
  *   • SSR / pre-mount → null (caller should defer pick until mount)
  *
@@ -17,7 +17,7 @@ const GUEST_SEED_KEY = "mbti_guest_seed"
  * the quiz produces a directly comparable result.
  */
 export function useSessionSeed(): string | null {
-  const { isLoaded, user } = useUser()
+  const { isLoaded, user } = useAuth()
   const [guestSeed, setGuestSeed] = useState<string | null>(null)
 
   useEffect(() => {

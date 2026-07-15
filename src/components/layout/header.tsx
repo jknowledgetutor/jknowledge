@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation"
 import { Lock } from "lucide-react"
 import { buttonVariants } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import { Show, useUser } from "@clerk/nextjs"
+import { SignedIn, SignedOut, useAuth } from "@/features/auth/components/auth-provider"
 import { MobileMenu } from "./mobile-menu"
 import { ProfileAvatarLink } from "./profile-avatar-link"
 import { NavDropdown } from "./nav-dropdown"
@@ -27,7 +27,7 @@ function isLinkActive(pathname: string, href: string): boolean {
 
 export default function Header() {
   const pathname = usePathname()
-  const { user } = useUser()
+  const { user } = useAuth()
   const admin = isAdmin(user)
 
   return (
@@ -61,13 +61,13 @@ export default function Header() {
             >
               {label}
               {gated && (
-                <Show when="signed-out">
+                <SignedOut>
                   <Lock className="h-3 w-3 text-gray-400" />
-                </Show>
+                </SignedOut>
               )}
             </Link>
           ))}
-          <Show when="signed-in">
+          <SignedIn>
             <Link
               href="/dashboard"
               className={cn(
@@ -77,7 +77,7 @@ export default function Header() {
             >
               บันทึกของฉัน
             </Link>
-          </Show>
+          </SignedIn>
           {admin && (
             <Link
               href="/admin"
@@ -95,7 +95,7 @@ export default function Header() {
         <div className="flex items-center gap-2">
           {/* Desktop auth */}
           <div className="hidden sm:flex items-center gap-2">
-            <Show when="signed-out">
+            <SignedOut>
               <Link
                 href={withRedirect("/sign-in", pathname)}
                 className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "text-gray-600 hover:text-green-600")}
@@ -108,10 +108,10 @@ export default function Header() {
               >
                 สมัครสมาชิก
               </Link>
-            </Show>
-            <Show when="signed-in">
+            </SignedOut>
+            <SignedIn>
               <ProfileAvatarLink size={36} />
-            </Show>
+            </SignedIn>
           </div>
 
           {/* Mobile: hamburger + drawer — isolated in MobileMenu */}

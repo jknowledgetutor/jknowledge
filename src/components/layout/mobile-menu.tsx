@@ -4,7 +4,7 @@ import { useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { Menu, X, Lock, ChevronDown } from "lucide-react"
-import { Show } from "@clerk/nextjs"
+import { SignedIn, SignedOut } from "@/features/auth/components/auth-provider"
 import { ProfileAvatarLink } from "./profile-avatar-link"
 import { buttonVariants } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
@@ -40,9 +40,9 @@ export function MobileMenu({ links }: MobileMenuProps) {
     <div className="sm:hidden">
       {/* Trigger row: mobile UserButton + hamburger */}
       <div className="flex items-center gap-2">
-        <Show when="signed-in">
+        <SignedIn>
           <ProfileAvatarLink size={32} />
-        </Show>
+        </SignedIn>
         <button
           className="flex h-9 w-9 items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100 transition-colors"
           onClick={() => setOpen((v) => !v)}
@@ -116,16 +116,16 @@ export function MobileMenu({ links }: MobileMenuProps) {
             >
               <span>{label}</span>
               {gated && (
-                <Show when="signed-out">
+                <SignedOut>
                   <Lock className="h-3.5 w-3.5 text-gray-400" />
-                </Show>
+                </SignedOut>
               )}
             </Link>
           ))}
 
           {/* Auth section */}
           <div className="pt-3 border-t border-gray-100 space-y-2">
-            <Show when="signed-in">
+            <SignedIn>
               <Link
                 href="/dashboard"
                 onClick={() => setOpen(false)}
@@ -138,8 +138,8 @@ export function MobileMenu({ links }: MobileMenuProps) {
               >
                 บันทึกของฉัน
               </Link>
-            </Show>
-            <Show when="signed-out">
+            </SignedIn>
+            <SignedOut>
               <Link
                 href={withRedirect("/sign-in", pathname)}
                 onClick={() => setOpen(false)}
@@ -160,7 +160,7 @@ export function MobileMenu({ links }: MobileMenuProps) {
               >
                 สมัครสมาชิก
               </Link>
-            </Show>
+            </SignedOut>
           </div>
         </div>
       )}

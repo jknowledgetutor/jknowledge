@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { Download, FileText, Loader2, Lock, Maximize2, X } from "lucide-react"
-import { useAuth } from "@clerk/nextjs"
+import { useAuth } from "@/features/auth/components/auth-provider"
 import { buttonVariants } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { PdfImageGallery } from "@/features/tcas-folio/components/pdf-image-gallery"
