@@ -133,8 +133,8 @@ export default function PrivacyPage() {
             <h3 className="font-semibold text-gray-900">ข้อมูลที่คุณให้กับเราโดยตรง</h3>
             <ul className="mt-2 list-disc pl-5 space-y-1">
               <li><strong>อีเมล</strong>: สำหรับการเข้าสู่ระบบและส่งการแจ้งเตือนสำคัญ</li>
-              <li><strong>ชื่อ-นามสกุล</strong>: สำหรับแสดงในบัญชีของคุณ</li>
-              <li><strong>รหัสผ่าน</strong>: เก็บโดย Clerk (เราไม่เห็นรหัสผ่านของคุณ)</li>
+              <li><strong>ชื่อ-นามสกุล และรูปโปรไฟล์</strong>: จากบัญชี Google ของคุณ สำหรับแสดงในบัญชีของคุณ</li>
+              <li><strong>การเข้าสู่ระบบ</strong>: ผ่าน Google เท่านั้น (เราไม่เก็บรหัสผ่านของคุณ)</li>
               <li><strong>คะแนนสอบ</strong>: เฉพาะเมื่อคุณกรอกในหน้า /analyze และล็อกอินอยู่</li>
               <li><strong>คณะที่เลือกวิเคราะห์</strong>: เก็บเฉพาะเมื่อล็อกอิน</li>
               <li><strong>คำตอบ MBTI + ผลลัพธ์</strong>: เก็บไว้แสดงในประวัติของคุณ</li>

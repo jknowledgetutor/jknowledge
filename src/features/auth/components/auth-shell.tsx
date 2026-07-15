@@ -69,17 +69,3 @@ export function AuthShell({ title, subtitle, children, toggle }: AuthShellProps)
     </main>
   )
 }
-
-/**
- * Divider used between OAuth buttons and the email form.
- * "หรือใช้อีเมล" with horizontal rules either side.
- */
-export function AuthDivider({ label }: { label: string }) {
-  return (
-    <div className="my-6 flex items-center gap-3" aria-hidden="true">
-      <span className="h-px flex-1 bg-gray-200" />
-      <span className="text-xs font-medium text-gray-400">{label}</span>
-      <span className="h-px flex-1 bg-gray-200" />
-    </div>
-  )
-}
