@@ -15,7 +15,8 @@ const nextConfig = {
     // Allow Next.js to optimize remote images instead of forcing `unoptimized`
     // on UniversityLogo (which served raw, full-size PNGs every time).
     remotePatterns: [
-      { protocol: "https", hostname: "img.clerk.com" },
+      { protocol: "https", hostname: "lh3.googleusercontent.com" }, // Google OAuth avatars
+      { protocol: "https", hostname: "img.clerk.com" }, // legacy — remove after Clerk cleanup
       { protocol: "https", hostname: "*.supabase.co", pathname: "/storage/v1/object/public/**" },
       { protocol: "https", hostname: "img.youtube.com" },
     ],
