@@ -1,5 +1,5 @@
-import { auth, currentUser } from "@clerk/nextjs/server"
 import { redirect } from "next/navigation"
+import { getAuthUser } from "@/lib/auth"
 import Link from "next/link"
 import Header from "@/components/layout/header"
 import { getDashboardPageData } from "@/server/dashboard-queries"
@@ -13,11 +13,11 @@ export const metadata: Metadata = {
 }
 
 export default async function DashboardPage() {
-  const { userId: clerkId } = await auth()
-  if (!clerkId) redirect("/sign-in")
+  const user = await getAuthUser()
+  if (!user) redirect("/sign-in")
 
   const { dbName, history, latestMBTI, mbtiProfile, mbtiTopFaculties } =
-    await getDashboardPageData(clerkId)
+    await getDashboardPageData(user.id)
 
   // Cross-reference: faculties this user has analyzed that match their MBTI top list
   const analyzedFacultyIds = new Set(history.map((h) => h.faculty.id))
@@ -25,9 +25,13 @@ export default async function DashboardPage() {
     analyzedFacultyIds.has(m.faculty.id)
   )
 
-  // The Clerk webhook backfills User.name — only fall back to the Clerk API
-  // call when that hasn't synced yet, so the common case skips it entirely.
-  const firstName = dbName?.split(" ")[0] || (await currentUser())?.firstName || "คุณ"
+  // ensureUser() backfills User.name — fall back to auth user_metadata
+  // when that hasn't synced yet.
+  const metaFirst =
+    (typeof user.user_metadata?.first_name === "string" && user.user_metadata.first_name) ||
+    (typeof user.user_metadata?.full_name === "string" && user.user_metadata.full_name.split(" ")[0]) ||
+    ""
+  const firstName = dbName?.split(" ")[0] || metaFirst || "คุณ"
   const highChance = history.filter((h) => h.chance === "high").length
   const lowChance  = history.filter((h) => h.chance === "low").length
 

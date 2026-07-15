@@ -18,14 +18,14 @@ const EMPTY: DashboardPageData = {
 
 /**
  * Single loader for `/dashboard` — replaces the previous 2-wave fetch
- * (currentUser + getDashboardHistory + getLatestMBTIResultForClerkUser, each
+ * (currentUser + getDashboardHistory + getLatestMBTIResultForUser, each
  * running its own `prisma.user.findUnique`) with one query for user + predictions,
  * then the latest MBTI result, then its profile + top faculties in parallel.
  * Not cached — user-specific data that changes on every prediction/quiz.
  */
-export async function getDashboardPageData(clerkId: string): Promise<DashboardPageData> {
+export async function getDashboardPageData(supabaseId: string): Promise<DashboardPageData> {
   const user = await prisma.user.findUnique({
-    where:  { clerkId },
+    where:  { supabaseId },
     select: {
       id:   true,
       name: true,

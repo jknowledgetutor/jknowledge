@@ -239,11 +239,11 @@ export async function getMBTIMatchScore(
  * Latest MBTI result for a given user (by Clerk id).
  * Used to display "your personality" badge on /analyze and dashboard.
  */
-export async function getLatestMBTIResultForClerkUser(
-  clerkId: string
+export async function getLatestMBTIResultForUser(
+  supabaseId: string
 ): Promise<{ id: string; mbtiType: string; createdAt: Date } | null> {
   const user = await prisma.user.findUnique({
-    where:  { clerkId },
+    where:  { supabaseId },
     select: { id: true },
   })
   if (!user) return null
@@ -280,12 +280,12 @@ export interface MBTIMatchWithUserPrediction extends MBTIFacultyMatch {
  */
 export async function getMBTIRecommendationsWithPredictions(
   type:    string,
-  clerkId: string,
+  supabaseId: string,
   limit:   number = 8
 ): Promise<MBTIMatchWithUserPrediction[]> {
   const [matches, user] = await Promise.all([
     getTopFacultiesForType(type, limit),
-    prisma.user.findUnique({ where: { clerkId }, select: { id: true } }),
+    prisma.user.findUnique({ where: { supabaseId }, select: { id: true } }),
   ])
   if (!user) return matches.map((m) => ({ ...m, userPrediction: null }))
 

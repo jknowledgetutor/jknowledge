@@ -4,13 +4,17 @@
 
 export const ADMIN_ROLE = "admin"
 
-/** Minimal shape we read from a Clerk user object. */
-type WithPublicMetadata =
-  | { publicMetadata?: { role?: unknown } | null }
+/**
+ * Minimal shape we read — works for both the Supabase client User object and
+ * server-side JWT claims (both expose app_metadata). app_metadata is set only
+ * via the Admin API, so users cannot grant themselves the role.
+ */
+type WithAppMetadata =
+  | { app_metadata?: Record<string, unknown> | null }
   | null
   | undefined
 
-/** True only when the user's Clerk publicMetadata.role is exactly "admin". */
-export function isAdmin(user: WithPublicMetadata): boolean {
-  return user?.publicMetadata?.role === ADMIN_ROLE
+/** True only when the user's Supabase app_metadata.role is exactly "admin". */
+export function isAdmin(user: WithAppMetadata): boolean {
+  return user?.app_metadata?.role === ADMIN_ROLE
 }

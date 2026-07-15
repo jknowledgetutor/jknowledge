@@ -1,5 +1,5 @@
-import { auth, currentUser } from "@clerk/nextjs/server"
 import { redirect } from "next/navigation"
+import { getAuthUser } from "@/lib/auth"
 import Link from "next/link"
 import { Suspense } from "react"
 import Header from "@/components/layout/header"
@@ -10,7 +10,7 @@ import { SignOutButton } from "./_components/sign-out-button"
 import { DeleteAccountButton } from "./_components/delete-account-button"
 import { getMBTIProfile } from "@/data/mbti-types"
 import {
-  BarChart2, KeyRound, Mail, CalendarDays, TrendingUp, Brain, ChevronRight,
+  BarChart2, Mail, CalendarDays, TrendingUp, Brain, ChevronRight,
 } from "lucide-react"
 import type { Metadata } from "next"
 
@@ -26,20 +26,25 @@ function formatThaiDate(date: Date | null) {
 }
 
 export default async function ProfilePage() {
-  const { userId: clerkId } = await auth()
-  if (!clerkId) redirect("/sign-in")
-
-  const user = await currentUser()
+  const user = await getAuthUser()
   if (!user) redirect("/sign-in")
 
-  const firstName = user.firstName ?? ""
-  const lastName  = user.lastName  ?? ""
-  const fullName  = [firstName, lastName].filter(Boolean).join(" ") || "ผู้ใช้"
-  const email     = user.emailAddresses[0]?.emailAddress ?? "—"
+  const meta = user.user_metadata ?? {}
+  const firstName = typeof meta.first_name === "string" ? meta.first_name : ""
+  const lastName  = typeof meta.last_name  === "string" ? meta.last_name  : ""
+  const fullName  =
+    [firstName, lastName].filter(Boolean).join(" ") ||
+    (typeof meta.full_name === "string" && meta.full_name) ||
+    "ผู้ใช้"
+  const email     = user.email ?? "—"
   const initials  = (firstName[0] ?? (fullName[0] ?? "U")).toUpperCase()
+  const avatarUrl =
+    (typeof meta.avatar_url === "string" && meta.avatar_url) ||
+    (typeof meta.picture === "string" && meta.picture) ||
+    null
 
   // Kick off DB work in parallel with rendering; Suspense streams the rest.
-  const dataPromise = getProfilePageData(clerkId)
+  const dataPromise = getProfilePageData(user.id)
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -51,7 +56,7 @@ export default async function ProfilePage() {
         <div className="rounded-2xl border border-gray-200 bg-white p-6">
           <div className="flex items-center gap-5">
             <AvatarUpload
-              initialImageUrl={user.imageUrl}
+              initialImageUrl={avatarUrl}
               initials={initials}
               fullName={fullName}
             />
@@ -99,14 +104,6 @@ export default async function ProfilePage() {
 
         {/* ── Account actions ── */}
         <section className="rounded-2xl border border-gray-200 bg-white p-2">
-          <Link
-            href="/sign-in/forgot-password"
-            className="flex w-full items-center gap-2.5 rounded-xl px-4 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50"
-          >
-            <KeyRound className="h-4 w-4 text-gray-400" />
-            เปลี่ยนรหัสผ่าน
-          </Link>
-          <div className="mx-4 h-px bg-gray-100" />
           <SignOutButton />
         </section>
 

@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server"
-import { auth } from "@clerk/nextjs/server"
+import { getAuthUserId } from "@/lib/auth"
 import { TCAS_FOLIO_PDF } from "@/features/tcas-folio/data/content"
 
 export async function GET(req: NextRequest) {
-  const { userId } = await auth()
+  const userId = await getAuthUserId()
   if (!userId) {
     return new Response("Unauthorized", { status: 401 })
   }

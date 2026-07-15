@@ -1,7 +1,7 @@
 "use server"
 
-import { auth } from "@clerk/nextjs/server"
 import { revalidatePath } from "next/cache"
+import { getAuthUserId } from "@/lib/auth"
 import {
   getFacultiesByUniversityId,
   getFacultyRequirement,
@@ -22,8 +22,8 @@ export async function savePendingHistoryAction(
   if (!facultyId || isNaN(userScore)) return
 
   try {
-    const { userId: clerkId } = await auth()
-    if (!clerkId) return
+    const supabaseId = await getAuthUserId()
+    if (!supabaseId) return
 
     const faculty = await getFacultyWithScores(facultyId)
     if (!faculty || faculty.scores.length === 0) return
@@ -34,9 +34,9 @@ export async function savePendingHistoryAction(
     const gap    = userScore - latest.minScore
 
     const user = await prisma.user.upsert({
-      where:  { clerkId },
+      where:  { supabaseId },
       update: {},
-      create: { clerkId },
+      create: { supabaseId },
     })
     await prisma.predictionHistory.create({
       data: { userId: user.id, facultyId, userScore, chance, gap },
@@ -48,31 +48,55 @@ export async function savePendingHistoryAction(
   }
 }
 
-// ── Delete account (called from Profile, before Clerk user.delete) ───────────
+// ── Delete account (called from Profile) ─────────────────────────────────────
 //
-// Wipes the user's rows from our DB. Caller is responsible for revoking the
-// Clerk account on the client (via user.delete()) and signing out.
+// Wipes the user's DB rows, then revokes the Supabase auth user via the Admin
+// API — a single server-side action. Caller signs out locally afterwards.
 
 export async function deleteAccountAction(): Promise<{ ok: boolean }> {
-  const { userId: clerkId } = await auth()
-  if (!clerkId) return { ok: false }
+  const supabaseId = await getAuthUserId()
+  if (!supabaseId) return { ok: false }
 
   try {
-    const user = await prisma.user.findUnique({ where: { clerkId } })
-    if (!user) {
-      // No DB rows existed — nothing to wipe, treat as success
-      return { ok: true }
+    const user = await prisma.user.findUnique({ where: { supabaseId } })
+    if (user) {
+      // PredictionHistory cascades via FK; MBTIResult.userId has no cascade,
+      // so we explicitly unlink it instead of deleting MBTI history — they're
+      // anonymous data points.
+      await prisma.$transaction([
+        prisma.predictionHistory.deleteMany({ where: { userId: user.id } }),
+        prisma.mBTIResult.updateMany({ where: { userId: user.id }, data: { userId: null } }),
+        prisma.user.delete({ where: { id: user.id } }),
+      ])
     }
 
-    // Cascading deletes on PredictionHistory + MBTIResult via FK onDelete: Cascade
-    // (PredictionHistory already cascades; MBTIResult.userId has no cascade,
-    // so we explicitly unlink it instead of deleting MBTI history — they're anonymous data points)
-    await prisma.$transaction([
-      prisma.predictionHistory.deleteMany({ where: { userId: user.id } }),
-      prisma.mBTIResult.updateMany({ where: { userId: user.id }, data: { userId: null } }),
-      prisma.user.delete({ where: { id: user.id } }),
-    ])
+    const { createAdminClient } = await import("@/lib/supabase/admin")
+    const { error } = await createAdminClient().auth.admin.deleteUser(supabaseId)
+    if (error) return { ok: false }
 
+    revalidatePath("/dashboard")
+    revalidatePath("/profile")
+    return { ok: true }
+  } catch {
+    return { ok: false }
+  }
+}
+
+// ── Update display name (called from Profile edit-name form) ─────────────────
+// Keeps the Prisma User row in sync with the auth user_metadata the client
+// just updated via supabase.auth.updateUser().
+
+export async function updateProfileNameAction(name: string): Promise<{ ok: boolean }> {
+  const supabaseId = await getAuthUserId()
+  if (!supabaseId) return { ok: false }
+
+  const trimmed = name.trim().slice(0, 200)
+  try {
+    await prisma.user.upsert({
+      where:  { supabaseId },
+      update: { name: trimmed || null },
+      create: { supabaseId, name: trimmed || null },
+    })
     revalidatePath("/dashboard")
     revalidatePath("/profile")
     return { ok: true }
@@ -86,10 +110,10 @@ export async function deleteAccountAction(): Promise<{ ok: boolean }> {
 export async function deletePredictionAction(predictionId: string): Promise<{ ok: boolean }> {
   if (!predictionId) return { ok: false }
 
-  const { userId: clerkId } = await auth()
-  if (!clerkId) return { ok: false }
+  const supabaseId = await getAuthUserId()
+  if (!supabaseId) return { ok: false }
 
-  const user = await prisma.user.findUnique({ where: { clerkId } })
+  const user = await prisma.user.findUnique({ where: { supabaseId } })
   if (!user) return { ok: false }
 
   // Verify ownership before deleting
@@ -143,12 +167,12 @@ export async function analyzeAction(
 
   // ── Save PredictionHistory (ถ้า user ล็อกอินอยู่) ──────────────────────────
   try {
-    const { userId: clerkId } = await auth()
-    if (clerkId) {
+    const supabaseId = await getAuthUserId()
+    if (supabaseId) {
       const user = await prisma.user.upsert({
-        where:  { clerkId },
+        where:  { supabaseId },
         update: {},
-        create: { clerkId },
+        create: { supabaseId },
       })
       await prisma.predictionHistory.create({
         data: { userId: user.id, facultyId, userScore, chance, gap },

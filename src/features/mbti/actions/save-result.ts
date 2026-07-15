@@ -1,6 +1,6 @@
 "use server"
 
-import { auth } from "@clerk/nextjs/server"
+import { getAuthUserId } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { saveMBTIResult } from "@/server/mbti-queries"
 import type { MBTIAnswer, MBTIResult } from "@/types/mbti"
@@ -17,14 +17,14 @@ export interface SaveResultPayload {
  * and returns the row id so the client can claim it after signing in later.
  */
 export async function saveQuizResult(payload: SaveResultPayload): Promise<string> {
-  const { userId: clerkId } = await auth()
+  const supabaseId = await getAuthUserId()
 
   let userId: string | undefined
-  if (clerkId) {
+  if (supabaseId) {
     const user = await prisma.user.upsert({
-      where:  { clerkId },
+      where:  { supabaseId },
       update: {},
-      create: { clerkId },
+      create: { supabaseId },
     })
     userId = user.id
   }
@@ -46,14 +46,14 @@ export async function saveQuizResult(payload: SaveResultPayload): Promise<string
 export async function claimMBTIResultAction(resultId: string): Promise<{ ok: boolean }> {
   if (!resultId) return { ok: false }
 
-  const { userId: clerkId } = await auth()
-  if (!clerkId) return { ok: false }
+  const supabaseId = await getAuthUserId()
+  if (!supabaseId) return { ok: false }
 
   try {
     const user = await prisma.user.upsert({
-      where:  { clerkId },
+      where:  { supabaseId },
       update: {},
-      create: { clerkId },
+      create: { supabaseId },
     })
 
     // Only update if it's still anonymous — never overwrite another user's claim

@@ -504,12 +504,12 @@ export type ProfileStats = {
   joinedAt: Date | null
 }
 
-export async function getProfileStats(clerkId: string): Promise<ProfileStats> {
+export async function getProfileStats(supabaseId: string): Promise<ProfileStats> {
   // Single roundtrip: pull the user, their createdAt, and an aggregate of
   // their predictions in one parallel batch. Avoids the previous 4-query chain
   // (findUnique → 2× count → findFirst).
   const user = await prisma.user.findUnique({
-    where:  { clerkId },
+    where:  { supabaseId },
     select: { id: true, createdAt: true },
   })
   if (!user) return { totalAnalyses: 0, highChanceCount: 0, firstAnalysisAt: null, joinedAt: null }
@@ -606,9 +606,9 @@ export type LatestMBTI = {
   takenAt: Date
 }
 
-export async function getLatestMBTIForUser(clerkId: string): Promise<LatestMBTI | null> {
+export async function getLatestMBTIForUser(supabaseId: string): Promise<LatestMBTI | null> {
   const user = await prisma.user.findUnique({
-    where:  { clerkId },
+    where:  { supabaseId },
     select: { id: true },
   })
   if (!user) return null
@@ -631,12 +631,12 @@ export async function getLatestMBTIForUser(clerkId: string): Promise<LatestMBTI 
 
 // ── Combined profile-page data (one user lookup, parallel sub-queries) ────────
 
-export async function getProfilePageData(clerkId: string): Promise<{
+export async function getProfilePageData(supabaseId: string): Promise<{
   stats: ProfileStats
   mbti:  LatestMBTI | null
 }> {
   const user = await prisma.user.findUnique({
-    where:  { clerkId },
+    where:  { supabaseId },
     select: { id: true, createdAt: true },
   })
   if (!user) {
