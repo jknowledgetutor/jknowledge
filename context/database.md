@@ -534,3 +534,39 @@ COTMES reassign programCode ให้มหาวิทยาลัยสมา�
 - ไม่กระทบ 64 row เดิม (facultyId=null ยังอยู่)
 - Re-seed ได้ทุกเมื่อ: `npx tsx scripts/seed-mbti-matches.ts --top N`
 - ถ้าจะ wipe: `--wipe` flag จะลบเฉพาะ row ที่มี facultyId (ไม่กระทบ fallback)
+
+---
+
+## 2026-07-14 — Supabase Auth migration: เพิ่ม supabaseId บน User
+
+### สิ่งที่ทำ
+- เพิ่มคอลัมน์ `supabaseId String? @unique` บน model `User` (join key ใหม่แทน `clerkId`)
+- คง `clerkId` ไว้ระหว่าง migration — จะ drop หลัง verification ผ่าน production (ห้าม rename ตรง เพราะ `db push` จะ drop+add ทำข้อมูลหาย)
+- Run `prisma db push --accept-data-loss` ผ่าน MIGRATE_URL (session pooler :5432) — warning เป็นแค่ unique constraint บนคอลัมน์ใหม่ที่ NULL ทั้งหมด ปลอดภัย
+
+### Schema changes
+- Model User: เพิ่ม `supabaseId String? @unique`
+
+### หมายเหตุ
+- Backfill `supabaseId` จะทำผ่าน `scripts/migrate-clerk-users.ts` (match ด้วย email; row ที่ email null ใช้ clerkId fallback)
+- DB change #2 (drop `clerkId`) รอหลัง cutover สำเร็จ — ดู plan.md Phase 11
+
+---
+
+## 2026-07-15 — Supabase Auth migration: import ผู้ใช้เดิมจาก Clerk
+
+### สิ่งที่ทำ
+- รัน `scripts/migrate-clerk-users.ts` (ก่อนหน้านี้ dry-run แล้วรันจริง) — ดึงผู้ใช้ทั้งหมดจาก Clerk Backend API แล้วสร้าง Supabase Auth user คู่กัน (`email_confirm: true`, ไม่มีรหัสผ่าน — auth เป็น Google-only)
+- Relink แถว `User` เดิมด้วย email → เซ็ต `supabaseId`
+
+### ผลลัพธ์
+- Clerk users ทั้งหมด: 100
+- สร้างใหม่: 98
+- มีอยู่แล้ว (เคย login ด้วย Google ไปก่อนตอนทดสอบ): 2
+- Skipped (ไม่มี email): 0
+- Prisma relinked: 87
+- Prisma orphaned (คงเหลือ clerkId แต่ไม่มี supabaseId): **0** ✅
+
+### หมายเหตุ
+- ผู้ใช้ทุกคนต้อง login ผ่าน Google ด้วยอีเมลเดียวกับที่เคยใช้ใน Clerk เท่านั้น (ไม่มี password auth แล้ว — ตัดสินใจเปลี่ยนเป็น Google-only เมื่อ 2026-07-14)
+- ขั้นต่อไป (ยังไม่ทำ): Phase 11 cleanup — ถอด `@clerk/nextjs`, `@clerk/ui`, `svix` ออกจาก package.json, ลบ env vars, drop `clerkId` column — รอ verify เสถียรบน production ก่อน
