@@ -42,10 +42,12 @@ export function OAuthButtons({ onSelect, disabled }: OAuthButtonsProps) {
         onClick={() => handle("google")}
         disabled={isDisabled}
         className={cn(
-          "flex h-11 w-full items-center justify-center gap-2.5 rounded-xl border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 transition-all",
-          "hover:border-gray-400 hover:bg-gray-50",
+          "flex h-11 w-full items-center justify-center gap-2.5 rounded-xl border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700",
+          "transition-[transform,box-shadow,border-color,background-color] duration-200 ease-[var(--ease-out-quart)]",
+          "hover:border-gray-400 hover:bg-gray-50 hover:shadow-[0_4px_12px_oklch(0_0_0/0.06)]",
+          "active:scale-[0.97]",
           "focus:outline-none focus-visible:ring-2 focus-visible:ring-green-200 focus-visible:ring-offset-2",
-          "disabled:cursor-not-allowed disabled:opacity-60"
+          "disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100"
         )}
       >
         <GoogleIcon className="h-5 w-5" />
