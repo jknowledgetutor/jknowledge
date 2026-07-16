@@ -1,6 +1,13 @@
+import Link from "next/link"
 import { getAdminInsights, getDataHealth } from "@/server/admin-queries"
+import { getActivitySeries } from "@/server/admin-charts"
 import { StatGrid, SectionTitle } from "./_components/stat-grid"
 import { RevalidateButtons } from "./_components/revalidate-buttons"
+import { ActivityTrendChart } from "./_components/charts/activity-trend-chart"
+import { ChanceDistributionChart } from "./_components/charts/chance-distribution-chart"
+import { TopFacultiesChart } from "./_components/charts/top-faculties-chart"
+import { MbtiDistributionChart } from "./_components/charts/mbti-distribution-chart"
+import { ConversionFunnel } from "./_components/conversion-funnel"
 
 // Always render fresh — admin numbers must reflect the live DB, and currentUser()
 // already opts this route out of static rendering.
@@ -8,8 +15,25 @@ export const dynamic = "force-dynamic"
 
 const CHANCE_LABEL = { high: "โอกาสสูง", competitive: "แข่งขันได้", low: "โอกาสน้อย" } as const
 
-export default async function AdminPage() {
-  const [insights, health] = await Promise.all([getAdminInsights(), getDataHealth()])
+const ACTIVITY_RANGES = [7, 30, 90] as const
+type ActivityRange = (typeof ACTIVITY_RANGES)[number]
+
+function parseRange(raw: string | undefined): ActivityRange {
+  const n = Number(raw)
+  return (ACTIVITY_RANGES as readonly number[]).includes(n) ? (n as ActivityRange) : 30
+}
+
+type SearchParams = Promise<{ days?: string }>
+
+export default async function AdminPage({ searchParams }: { searchParams: SearchParams }) {
+  const params = await searchParams
+  const days = parseRange(params.days)
+
+  const [insights, health, activity] = await Promise.all([
+    getAdminInsights(),
+    getDataHealth(),
+    getActivitySeries(days),
+  ])
   const { users, predictions, mbti } = insights
 
   const avgDuration =
@@ -33,8 +57,13 @@ export default async function AdminPage() {
       </header>
 
       {/* ── Users ── */}
-      <section>
-        <SectionTitle>ผู้ใช้งาน</SectionTitle>
+      <section className="space-y-4">
+        <div className="flex items-center justify-between">
+          <SectionTitle>ผู้ใช้งาน</SectionTitle>
+          <Link href="/admin/users" className="text-sm font-medium text-green-700 hover:underline">
+            ดูรายชื่อผู้ใช้ทั้งหมด →
+          </Link>
+        </div>
         <StatGrid
           stats={[
             { label: "ผู้ใช้ทั้งหมด", value: users.total },
@@ -43,6 +72,31 @@ export default async function AdminPage() {
             { label: "วิเคราะห์อย่างน้อย 1 ครั้ง", value: users.active },
           ]}
         />
+      </section>
+
+      {/* ── Activity trend ── */}
+      <section className="space-y-4">
+        <div className="flex items-center justify-between">
+          <SectionTitle>แนวโน้มกิจกรรม</SectionTitle>
+          <div className="flex gap-1 rounded-full bg-gray-100 p-1 text-xs font-medium">
+            {ACTIVITY_RANGES.map((r) => (
+              <Link
+                key={r}
+                href={r === 30 ? "/admin" : `/admin?days=${r}`}
+                className={
+                  r === days
+                    ? "rounded-full bg-white px-3 py-1 text-gray-900 shadow-sm"
+                    : "rounded-full px-3 py-1 text-gray-500 hover:text-gray-700"
+                }
+              >
+                {r} วัน
+              </Link>
+            ))}
+          </div>
+        </div>
+        <div className="rounded-2xl border border-gray-100 bg-white p-5">
+          <ActivityTrendChart data={activity} />
+        </div>
       </section>
 
       {/* ── Predictions ── */}
@@ -56,23 +110,15 @@ export default async function AdminPage() {
             { label: CHANCE_LABEL.low, value: predictions.chance.low },
           ]}
         />
-        <div className="rounded-2xl border border-gray-100 bg-white p-5">
-          <p className="mb-3 text-sm font-semibold text-gray-700">คณะที่ถูกวิเคราะห์บ่อยสุด</p>
-          {predictions.topFaculties.length === 0 ? (
-            <p className="text-sm text-gray-400">ยังไม่มีข้อมูล</p>
-          ) : (
-            <ol className="space-y-1.5">
-              {predictions.topFaculties.map((f, i) => (
-                <li key={f.facultyId} className="flex items-center justify-between gap-3 text-sm">
-                  <span className="min-w-0 truncate text-gray-700">
-                    <span className="mr-2 tabular-nums text-gray-400">{i + 1}.</span>
-                    {f.university} · {f.name}
-                  </span>
-                  <span className="tabular-nums font-semibold text-gray-900">{f.count}</span>
-                </li>
-              ))}
-            </ol>
-          )}
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="rounded-2xl border border-gray-100 bg-white p-5">
+            <p className="mb-3 text-sm font-semibold text-gray-700">การกระจายโอกาสรับ</p>
+            <ChanceDistributionChart dist={predictions.chance} />
+          </div>
+          <div className="rounded-2xl border border-gray-100 bg-white p-5">
+            <p className="mb-3 text-sm font-semibold text-gray-700">คณะที่ถูกวิเคราะห์บ่อยสุด</p>
+            <TopFacultiesChart faculties={predictions.topFaculties} />
+          </div>
         </div>
       </section>
 
@@ -89,21 +135,21 @@ export default async function AdminPage() {
         />
         <div className="rounded-2xl border border-gray-100 bg-white p-5">
           <p className="mb-3 text-sm font-semibold text-gray-700">การกระจายตามบุคลิก</p>
-          {mbti.distribution.length === 0 ? (
-            <p className="text-sm text-gray-400">ยังไม่มีข้อมูล</p>
-          ) : (
-            <div className="flex flex-wrap gap-2">
-              {mbti.distribution.map((d) => (
-                <span
-                  key={d.type}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-gray-50 px-3 py-1 text-xs"
-                >
-                  <span className="font-semibold text-gray-700">{d.type}</span>
-                  <span className="tabular-nums text-gray-500">{d.count}</span>
-                </span>
-              ))}
-            </div>
-          )}
+          <MbtiDistributionChart distribution={mbti.distribution} />
+        </div>
+      </section>
+
+      {/* ── Conversion funnel ── */}
+      <section className="space-y-4">
+        <SectionTitle>เส้นทางผู้ใช้</SectionTitle>
+        <div className="rounded-2xl border border-gray-100 bg-white p-5">
+          <ConversionFunnel
+            stages={[
+              { label: "สมัครสมาชิก", count: users.total },
+              { label: "วิเคราะห์คะแนนอย่างน้อย 1 ครั้ง", count: users.active },
+              { label: "ทำ MBTI (ล็อกอิน)", count: users.didMbti },
+            ]}
+          />
         </div>
       </section>
 

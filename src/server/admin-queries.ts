@@ -17,7 +17,7 @@ const daysAgo = (n: number) => new Date(Date.now() - n * DAY_MS)
 // ── Insights ──────────────────────────────────────────────────────────────────
 
 export type AdminInsights = {
-  users: { total: number; new7: number; new30: number; active: number }
+  users: { total: number; new7: number; new30: number; active: number; didMbti: number }
   predictions: {
     total: number
     last7: number
@@ -49,6 +49,7 @@ export async function getAdminInsights(): Promise<AdminInsights> {
     mbtiGrouped,
     mbtiIncomplete,
     mbtiDuration,
+    mbtiSignedInUsers,
   ] = await Promise.all([
     prisma.user.count(),
     prisma.user.count({ where: { createdAt: { gte: daysAgo(7) } } }),
@@ -68,6 +69,13 @@ export async function getAdminInsights(): Promise<AdminInsights> {
     prisma.mBTIResult.groupBy({ by: ["mbtiType"], _count: { _all: true } }),
     prisma.mBTIResult.count({ where: { answeredCount: { lt: 16 } } }),
     prisma.mBTIResult.aggregate({ _avg: { durationMs: true } }),
+    // MBTIResult has no FK relation to User — distinct signed-in userIds for
+    // the conversion-funnel stage count.
+    prisma.mBTIResult.findMany({
+      where: { userId: { not: null } },
+      distinct: ["userId"],
+      select: { userId: true },
+    }),
   ])
 
   // Resolve faculty names for the top-analyzed list in one extra roundtrip.
@@ -87,7 +95,13 @@ export async function getAdminInsights(): Promise<AdminInsights> {
   }))
 
   return {
-    users: { total: totalUsers, new7: newUsers7, new30: newUsers30, active: activeUsers },
+    users: {
+      total: totalUsers,
+      new7: newUsers7,
+      new30: newUsers30,
+      active: activeUsers,
+      didMbti: mbtiSignedInUsers.length,
+    },
     predictions: {
       total: totalPredictions,
       last7: predictions7,
