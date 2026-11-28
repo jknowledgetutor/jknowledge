@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma"
+import { requireAdmin } from "@/lib/admin"
 
 // Daily time-series for the admin dashboard trend chart. Postgres date_trunc
 // has no Prisma groupBy equivalent, so this goes raw — same pattern as
@@ -7,6 +8,9 @@ import { prisma } from "@/lib/prisma"
 export type ActivityPoint = { day: string; newUsers: number; predictions: number }
 
 export async function getActivitySeries(days = 30): Promise<ActivityPoint[]> {
+  // Defense in depth: the /admin layout also checks, but layouts don't re-run on
+  // client navigation and these functions return user data (emails).
+  await requireAdmin()
   const since = new Date(Date.now() - days * 86_400_000)
 
   const [userRows, predictionRows] = await Promise.all([

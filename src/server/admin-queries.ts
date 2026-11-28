@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma"
+import { requireAdmin } from "@/lib/admin"
 import {
   summarizeChance,
   summarizeMbti,
@@ -35,6 +36,9 @@ export type AdminInsights = {
 }
 
 export async function getAdminInsights(): Promise<AdminInsights> {
+  // Defense in depth: the /admin layout also checks, but layouts don't re-run on
+  // client navigation and these functions return user data (emails).
+  await requireAdmin()
   const [
     totalUsers,
     newUsers7,
@@ -143,6 +147,9 @@ const sampleSelect = {
 } as const
 
 export async function getDataHealth(): Promise<DataHealth> {
+  // Defense in depth: the /admin layout also checks, but layouts don't re-run on
+  // client navigation and these functions return user data (emails).
+  await requireAdmin()
   const [
     yearAgg,
     facultiesNoScores,

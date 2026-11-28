@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma"
+import { requireAdmin } from "@/lib/admin"
 
 // Paginated user list for /admin/users. Mirrors the uncached, fan-out-with-
 // Promise.all style of admin-queries.ts — admin pages are low-traffic and
@@ -23,6 +24,9 @@ export type AdminUserList = {
 }
 
 export async function getUserList(opts: { page?: number; search?: string } = {}): Promise<AdminUserList> {
+  // Defense in depth: the /admin layout also checks, but layouts don't re-run on
+  // client navigation and these functions return user data (emails).
+  await requireAdmin()
   const pageSize = USERS_PAGE_SIZE
   const page = Math.max(1, opts.page ?? 1)
   const search = opts.search?.trim()
