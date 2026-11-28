@@ -570,3 +570,171 @@ COTMES reassign programCode ให้มหาวิทยาลัยสมา�
 ### หมายเหตุ
 - ผู้ใช้ทุกคนต้อง login ผ่าน Google ด้วยอีเมลเดียวกับที่เคยใช้ใน Clerk เท่านั้น (ไม่มี password auth แล้ว — ตัดสินใจเปลี่ยนเป็น Google-only เมื่อ 2026-07-14)
 - ขั้นต่อไป (ยังไม่ทำ): Phase 11 cleanup — ถอด `@clerk/nextjs`, `@clerk/ui`, `svix` ออกจาก package.json, ลบ env vars, drop `clerkId` column — รอ verify เสถียรบน production ก่อน
+
+---
+
+## 2026-11-28 — Data quality audit (read-only)
+
+### สิ่งที่ทำ
+- รัน SQL ตรวจสอบบน production DB ใน transaction `READ ONLY` (ไม่มีการเขียน)
+- Cross-check TcasScore ทุกแถว (18,039) กับ CSV ต้นทางใน `src/data/tcas64-69/`
+- State: University 88 · Faculty 5,082 · TcasScore 18,039 (2564–2569, round 3) · FacultyRequirement 4,295
+
+### ผ่าน
+- min/max ตรงกับ CSV ต้นทาง 18,018 / 18,039 แถว (99.9%)
+- ไม่มี min > max, avg นอกช่วง, faculty ไม่มีคะแนน, faculty ซ้ำ, university ซ้ำ
+- weights (ส่วนตัวเลข) รวม = 100 ครบทุก 4,295 แถว; parser BestOf รองรับทั้ง `|` และ space
+
+### Data quality issues ที่พบ
+1. **avgScore ไม่ใช่ข้อมูลจริง** — `import-tcas.ts:271` และ `import-weights.ts:215` คำนวณ `(min+max)/2`; CSV ไม่มีคะแนนเฉลี่ย แต่ UI แสดงเป็น "คะแนนเฉลี่ย" (score-table, score-history-chart, score-trend-chart, score-position-bar, faculty page) และ `calculateAdmissionChance` ใช้เป็นเกณฑ์ "โอกาสสูง"
+2. **หลายโครงการในหลักสูตรเดียวถูกยุบเป็นแถวเดียว** — identity ของมหาลัยปกติ = (universityId, programCode, normMajor) ไม่รวม detail/โครงการ → CSV มี ~400–480 key/ปี ที่มี >1 โครงการ (เช่น "รูปแบบที่ 1/2"), แถวที่ import ทีหลังทับแถวก่อน; trend จึงสลับโครงการข้ามปี
+   - ตัวอย่าง: มมส. วท.บ.วิทยาการคอมพิวเตอร์ `10210112220201A` — 2566 เก็บรูปแบบที่ 2 (95.18, 8 ที่นั่ง), 2567 เก็บรูปแบบที่ 1 (48.75) → กราฟ 40 → 12 → 95 → 49
+   - minScore กระโดด >25 คะแนนระหว่างปี: 1,238 ครั้ง ใน 932 faculties (ส่วนหนึ่งจากปัญหานี้)
+3. **มนร. (PNU) 2564: 13 แถวเป็นสเกล GPAX** (max ≤ 4.0 เช่น 2.01–3.57) เก็บปนกับคะแนน 0–100
+4. **TcasScore 2568 มี 2 แหล่งเขียน** — CSV (`import-tcas.ts`) และ mytcas ly-programs API (`import-weights.ts:216`) → 21 แถวไม่ตรง CSV (14 รหัส กสพท. ไม่มีใน CSV), 123 แถว min = max (มาจาก API; CSV import ทิ้ง min >= max)
+5. `clean()` ทิ้งแถว `min >= max` — ตัดหลักสูตรที่รับคนเดียว/คะแนนเท่ากันทิ้ง ขณะที่ 2568 จาก API เก็บไว้ → ไม่สม่ำเสมอ
+6. Faculty ที่ข้อมูลล่าสุดเก่า: ≤2567 = 1,018 แห่ง (2564 อย่างเดียว 180); มีข้อมูลปีเดียว 986 แห่ง → trend/chance ไม่น่าเชื่อถือ และ UI ไม่บอกปี
+7. `field = other` 1,553 / 5,082 (31%) — regex `detectField` ครอบคลุมไม่พอ
+8. 438 กลุ่ม (programCode+year) ที่หลายแขนงมีคะแนนเหมือนกันทุกตัว — น่าจะเป็นคะแนนระดับหลักสูตรจากต้นทาง ไม่ใช่ bug แต่ควร label
+9. estMinScore ≤ 0: 320 แถว, null: 544 — UI กรอง `> 0` แล้ว (ok)
+
+### Schema changes
+- ไม่มี
+
+### หมายเหตุ
+- ยังไม่ได้แก้ข้อมูล — แผนอยู่ใน `context/fix-plan.md` Phase D
+- ข้อ 1–2 กระทบทุกหน้าที่แสดงคะแนน → ควรแก้ก่อนงาน UI
+
+---
+
+## 2026-11-28 — Audit: คณะสายแพทย์ใน กสพท. (COTMES) (read-only)
+
+### สิ่งที่ทำ
+- Query READ ONLY ตรวจ University `thai-medical-schools-consortium` และคณะของมหาลัยสมาชิก (ตัวอย่าง: ขอนแก่น)
+- เทียบกับ CSV TCAS69
+
+### ผลตรวจ
+- กสพท. มี Faculty 125 แถว / TcasScore 397 แถว — ชื่อมหาลัยจริงอยู่ใน `Faculty.name` เช่น "คณะแพทยศาสตร์ มหาวิทยาลัยขอนแก่น"
+- **คณะแพทย์/ทันตะ/สัตวแพทย์ ไม่อยู่ในหน้ามหาลัยตัวเอง** — CSV ลงไว้ใต้ "กลุ่มสถาบันแพทยศาสตร์แห่งประเทศไทย" อย่างเดียว (TCAS69: 56 แถว) → หน้า มข. ไม่มี "แพทยศาสตรบัณฑิต" เลย
+- จับคู่กับ University ในระบบได้ด้วยชื่อ: 121/125; ไม่เจอ 4 แถว = วิทยาลัยแพทยศาสตร์พระมงกุฎเกล้า (ชาย/หญิง) ซึ่งไม่มีใน University table
+- **แถวซ้ำ 36 แถว**: แต่ละคณะมีแถวที่ 2 (`majorName` = null, program ชื่อสั้น เช่น "แพทยศาสตรบัณฑิต") มีแค่ปี 2564 และคะแนนเหมือนแถวหลักทุกตัว → ข้อมูล 2564 ซ้ำ 2 ที่, แถวเหล่านี้โผล่เป็นคณะแยกที่มีข้อมูลปีเดียว
+- กสพท. มีแถวที่มีข้อมูลปีเดียว 58 แถว (36 = แถวซ้ำข้างบน, ที่เหลือเช่นเภสัช มข. เข้ากสพท. ปี 2567–68)
+- ชื่อหลักสูตรสะกดผิดจากต้นทาง: "แพทยศาสตรบัณพิต" (2), "ทันตแพยศาสตรบัณฑิต" (1)
+- `detectField` ผิด: มข. "คณะแพทยศาสตร์ — รังสีเทคนิค / เวชนิทัศน์" ได้ field = medicine (จับจากชื่อคณะ), สัตวแพทย์ = other
+- programCode ของ กสพท. เปลี่ยนทุกปี (2564 = 1031…, 2565+ = 5031…) → ยืนยันว่า identity ต้องใช้ชื่อคณะ (ตาม Phase 5 เดิม)
+
+### Schema changes
+- ไม่มี
+
+### หมายเหตุ
+- ข้อเสนอ: เพิ่ม `Faculty.memberUniversityId` (nullable FK → University) สำหรับแถว กสพท. แล้วให้หน้ามหาลัยแสดง `universityId = X OR memberUniversityId = X` — ข้อมูลอยู่ที่เดียว ไม่ duplicate คะแนน
+- แผนอยู่ใน `context/fix-plan.md` D9
+
+---
+
+## 2026-11-28 — Audit: ชื่อคณะ/สาขาซ้ำ และการแตกแถวจากชื่อที่เปลี่ยน (read-only)
+
+### สิ่งที่ทำ
+- รัน analysis (tsx + `src/lib/normalize-faculty.ts` ตัวจริง) กับ Faculty ทั้งหมด 5,082 แถว แบบ READ ONLY
+- ยืนยันบนหน้าเว็บจริง (`/scores/khon-kaen-university`) และเทียบ CSV ต้นทาง
+
+### ผลตรวจ
+1. **ชื่อที่แสดงซ้ำกันทุกตัวอักษรในหน้าเดียว: 95 กลุ่ม** — `normalizeProgram` เอาเฉพาะข้อความในวงเล็บแล้วทิ้งส่วนท้ายที่เป็นชื่อสาขา
+   - เช่น มข. "วิทยาศาสตรบัณฑิต (สาธารณสุขศาสตร์) … วิชาเอก : อนามัยสิ่งแวดล้อม" / "… อาชีวอนามัย…" → แสดงเป็น "คณะสาธารณสุขศาสตร์ · สาธารณสุขศาสตร์" ซ้ำ 5+ รายการ คะแนนต่างกัน (รหัส 10030111112704A/05A/06B แยกชัดในต้นทาง)
+2. **หน้ารายการซ่อนแถวซ้ำแทนการ merge: 42 แถว** (`deduplicateFacultyRows` เก็บแถวที่มีปีมากกว่า) → ปีข้อมูลหายจากหน้าเว็บ 17 ปี
+3. **รหัสหลักสูตร+แขนงเดียวกันแต่แตกหลายแถว: 20 กลุ่ม** (ปีไม่ทับกัน 10 = แตกเพราะข้อความเปลี่ยนข้ามปี) — สาเหตุ: majorName "ภาษาไทย"/"เอกภาษาไทย"/null, เว้นวรรค "วท.บ.สาขา" vs "วท.บ. สาขา", detail "(Admission I)" vs "(Admission)"
+4. **ชื่อคณะเปลี่ยนข้ามปี: 8 กลุ่ม** — ตัด/เติม "คณะ", เว้นวรรคซ้อน
+   - ยืนยัน CSV: มทม. `40610130300501A` = "คณะวิศวกรรมศาสตร์" (TCAS66) → "วิศวกรรมศาสตร์" (TCAS67)
+5. ข้อความมีเว้นวรรคเกิน/หัวท้าย 76 แถว (เป็นต้นเหตุของข้อ 3–4 บางส่วน)
+6. ชื่อหลักสูตรต่างกันแค่ตัวย่อปริญญา 19 กลุ่ม — **ตรวจแล้วส่วนใหญ่เป็นคนละหลักสูตรจริง** (วท.บ. vs ศษ.บ. ฟิสิกส์, ค.บ. vs ศศ.บ.) ไม่ต้อง merge
+7. ต้นทางบางแห่งใช้ชื่อหลักสูตรกว้างเกินจนแยกไม่ได้ (มทม. "หลักสูตรมาตรฐาน" หลายสาขาวิศวะ) — แก้จาก CSV ไม่ได้
+
+### Schema changes
+- ไม่มี
+
+### หมายเหตุ
+- แผนแก้: `context/fix-plan.md` D10 — ทำร่วมกับ D2 (identity ใหม่ + re-import) จะคุ้มที่สุด
+
+---
+
+## 2026-11-28 — D2 + D10: dry-run reconcile แยกโครงการ/รวมแถวที่แตก (read-only, ยังไม่เขียน)
+
+### สิ่งที่ทำ
+- แยก CSV reader/normalizers/clean ออกเป็น `scripts/lib/tcas-source.ts` (import-tcas ใช้ร่วม)
+- กฎ clean ใหม่: ยุบเว้นวรรคทุก field (D10), เก็บแถว min = max (D5), ทิ้งแถวสเกล GPAX max ≤ 4 (D3 — ทิ้ง 20 แถว)
+- `trackKey(detail)` ใน `src/lib/normalize-faculty.ts` (+ tests) — "รูปแบบที่ 1"/"แบบที่ 1"/"รูปแบบ 1" → "รูปแบบ1"; boilerplate Admission → "" (default track)
+- `scripts/reconcile-tracks.ts` (READ ONLY ทุก query): สร้างชุดข้อมูลเป้าหมายจาก CSV แล้ว diff กับ DB
+  - lineage = Faculty เดิม (จับด้วย code+major / ชื่อ COTMES ที่ยุบเว้นวรรค / loose key); หลายแถวเดิม key เดียวกัน → รวมเข้าแถวที่มีคะแนนมากสุด (D10)
+  - track ตัดสินทั้ง lineage: ปีใดมี 2+ รหัส → แยกตามรหัส (แก้กรณี import เก่ารวม …B/…Q ผิด); ปีใดมี 2+ แถวรหัสเดียว → แยกตาม trackKey
+  - id เดิมเก็บไว้ให้ track default (URL เดิมยังใช้ได้) — track อื่นเป็นแถวใหม่
+
+### ผล dry-run
+- CSV หลัง clean 22,345 แถว (ข้าม 2 มหาลัยที่ไม่มีใน DB: มหาวิทยาลัยเซาธ์อีสท์บางกอก, วิทยาลัยเทคโนโลยีสยาม)
+- Faculty เป้าหมาย 8,086 (คง id เดิม 4,988 + ใหม่ 3,098) — หลักสูตรที่แยก track 733; lineage ใหม่ 700 (= ข้อมูลที่ import เก่าเขียนทับจนหายจาก DB เช่น ม.อ. ศศ.บ. ภาษาจีน 10100110901802H)
+- รวมแถวที่แตก 59 แถว (refs: PredictionHistory 0, FacultyMBTIMatch 4, FacultyRequirement 8)
+- Faculty ที่ไม่อยู่ใน CSV 35 แถว — ไม่แตะ
+- TcasScore: เหมือนเดิม 13,373 · ค่าเปลี่ยน 2,797 (รวม 2568 ที่ import-weights เขียนทับจาก API → กลับเป็นค่า CSV = D4) · เพิ่ม 6,047 · ย้ายออกจากแถวเดิม 1,673
+- แถวซ้ำ track เดียวกันในปีเดียว 104 (0.5%) — ข้อความเหมือนกันทุกคอลัมน์ที่อ่านได้ (2565 ต่างแค่ project_id) → เก็บแถวที่ที่นั่งมากสุด
+- ตัวอย่าง มมส. วิทยาการคอมพิวเตอร์: default [2564, 2565] · รูปแบบ1 [2566–2569: 51, 49, 57, 28] · รูปแบบ2 [2566–2569: 95, 94, 96, 76]
+
+### Schema changes
+- ไม่มี
+
+### หมายเหตุ
+- ยังไม่มีขั้น apply — ต้องได้รับอนุมัติก่อนเขียน production
+- ก่อน apply: backup Faculty/TcasScore/FacultyRequirement/FacultyMBTIMatch/PredictionHistory ที่เกี่ยวข้อง, ย้าย MBTI match/requirement ของแถวที่ถูกรวม, slug ใหม่ต้อง unique ต่อ university, revalidate cache tags faculties/tcas-scores
+- track ใหม่ยังไม่มี FacultyRequirement (weights) — ต้องรัน import-weights ใหม่ให้ผูกตามรหัส
+
+---
+
+## 2026-11-28 — D2 + D10 APPLY: แยกโครงการ + รวมแถวที่แตก (เขียน production แล้ว)
+
+### สิ่งที่ทำ
+- ผู้ใช้อนุมัติ apply; เปลี่ยนจากทดสอบบน Supabase branch (branch ไม่มีข้อมูล production) เป็น **rehearsal บน production ใน transaction แล้ว ROLLBACK** — รอบแรก verify ไม่ผ่าน (เหลือแถว GPAX 1 แถว) → แก้ → รอบสองผ่านทุกข้อ → ยืนยัน DB ไม่เปลี่ยน
+- รัน `npx tsx --env-file=.env.local scripts/reconcile-tracks.ts --commit` — plan + apply + verify ใน transaction เดียว
+- Backup ก่อนเขียน: `backups/reconcile-2026-11-28T09-17-37-090Z.json` (7.8 MB — Faculty, TcasScore, FacultyRequirement, FacultyMBTIMatch, PredictionHistory id/facultyId; gitignored)
+
+### ผล (COMMITTED)
+- Faculty: 5,082 → 8,120 (+3,098 track ใหม่, −59 แถวซ้ำที่รวมแล้ว, −1 คณะว่างที่มีแค่ข้อมูล GPAX)
+- ติดชื่อ track (detail) ให้คณะเดิม 409 แถว; id เดิมทุกแถวที่ยังอยู่ไม่เปลี่ยน
+- TcasScore: 18,039 → 22,284 (ลบ 17,971 ของคณะที่เกี่ยวข้อง แล้วใส่ใหม่ 22,217 จาก CSV; ลบแถว GPAX นอกแผน 1)
+- ย้าย FacultyMBTIMatch 2 แถวไปแถวหลัก (อีก 2 ซ้ำกับที่มีอยู่จึงลบ); PredictionHistory ไม่ถูกย้าย (0 แถวเกี่ยวข้อง)
+- Verify หลังเขียน: faculties without scores 0 · dup slugs 0 · GPAX rows 0 · min > max 0 · orphan predictions 0 · จำนวนคะแนนตรงที่คาด
+- ตัวอย่าง มมส. วิทยาการคอมพิวเตอร์: default (id เดิม) 2564–65 · รูปแบบที่ 1 [51, 49, 57, 28] · รูปแบบที่ 2 [95, 94, 96, 76]
+- ผลพ่วง: คะแนน 2568 ที่ import-weights เคยเขียนทับจาก API กลับเป็นค่า CSV (D4 ส่วนข้อมูล); GPAX (D3) และ min = max (D5) เข้าแล้ว
+
+### Schema changes
+- ไม่มี (`avgScore` ยัง NOT NULL — แถวใหม่ใส่ (min+max)/2 ไว้เพราะคอลัมน์บังคับ; UI ไม่ใช้แล้วตั้งแต่ D1 → drop ใน schema step)
+
+### หมายเหตุ / ต้องทำต่อ
+- **Cache**: กด Revalidate (faculties, tcas-scores) ในหน้า admin บน production ไม่งั้นข้อมูลเก่าค้างได้ถึง 30–60 นาที
+- **Production ยังรัน code จาก main**: ยังไม่มี displayProgram/joinLabel/เกณฑ์ใหม่ → track ใหม่จะแสดงด้วย label แบบเดิมจนกว่าจะ merge branch นี้
+- **FacultyRequirement**: track ใหม่ 3,098 แถวยังไม่มี weights → ต้องปรับ import-weights ให้ผูกตามรหัสหลักสูตรของแต่ละ track แล้วรัน (และห้ามเขียน TcasScore — D4)
+- `import-tcas.ts` ยังไม่แยก track — ห้ามรัน import เดิมทับ ไม่งั้นจะรวม track กลับ; รอบหน้าให้ใช้ reconcile-tracks.ts
+- 104 แถวที่ track ซ้ำในปีเดียว (ข้อความเหมือนกันทุกคอลัมน์) — เก็บแถวที่นั่งมากสุด
+- ย้อนกลับ: ใช้ไฟล์ backup (ยังไม่มี restore script)
+
+---
+
+## 2026-11-28 — FacultyRequirement: import weights TCAS70 แบบรู้จัก track (เขียน production แล้ว)
+
+### สิ่งที่ทำ
+- เขียน `scripts/import-weights.ts` ใหม่ แล้วรัน `--commit` (ผู้ใช้อนุมัติ)
+  - แหล่ง: mytcas `rounds/[code].json` — เลือกรอบ 3 ปีล่าสุดอัตโนมัติ (ตอนนี้ `3_2570`; script เดิม hardcode `3_2569` ที่หายไปแล้ว)
+  - จับคู่โครงการกับ Faculty track: `trackKey(Faculty.detail) === trackKey(project_name_th)`; ไม่ชัด → ไม่แตะ
+  - ไม่เขียน TcasScore อีก (D4); `ly-programs` ตอบ 403 แล้ว → estMinScore คงค่าเดิม
+  - ข้าม weights ที่มี key คำนวณไม่ได้ (priority_score, ged_score, วิชาเฉพาะ su/tu, vnet)
+- Backup ก่อนเขียน: `backups/weights-2026-11-28T09-41-03-736Z.json` (FacultyRequirement ทั้งตาราง)
+
+### ผล (COMMITTED)
+- เขียน 3,508 แถว: create 1,391 · update 2,117 (unchanged 621)
+- FacultyRequirement: 4,287 → 5,678 แถว (ปี 2570: 3,188 · 2569: 265 · 2568: 55 สำหรับหลักสูตรที่ยังไม่ประกาศปีใหม่)
+- Faculty ที่ยังไม่มี weights: 2,442 (ไม่มีบน mytcas 2,460 code-faculty / track ไม่ชัด 119 / ไม่มีโครงการตรง 1,180 / key คำนวณไม่ได้ 232 — นับซ้อนกับที่มี weights เก่าอยู่แล้ว)
+- ตรวจ: มมส. วิทยาการคอมพิวเตอร์ รูปแบบที่ 1 = {tgat 40, tpat3 60}, รูปแบบที่ 2 = {gpax 20, gpa22 60, gpa23 20} (ตรงกับ mytcas)
+
+### Schema changes
+- ไม่มี
+
+### หมายเหตุ
+- weights มี key เกรด (gpax, gpa21–29) → ต้องใช้ตัวคำนวณใหม่ใน `src/lib/subjects.ts` (หารด้วยคะแนนเต็ม 4) — production ที่ยังรัน main จะคำนวณเกรดผิด + แสดง "gpa22" ดิบ จนกว่าจะ merge
+- Cache: getFacultyRequirement cache 1 ชม. tag `faculties` → กด Revalidate ใน admin
