@@ -50,3 +50,6 @@ next-env.d.ts
 
 .vercel
 .env*
+
+# reconcile-tracks.ts backups (contain user prediction rows)
+/backups/
