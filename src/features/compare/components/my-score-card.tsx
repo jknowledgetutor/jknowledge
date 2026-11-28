@@ -16,6 +16,8 @@ import {
   getSubjectLabel,
   getSubjectShortCode,
   getSubjectGroup,
+  getSubjectMax,
+  GROUP_ORDER,
   type SubjectGroup,
 } from "@/lib/subjects"
 import { Sparkles, ChevronDown, Trash2 } from "lucide-react"
@@ -28,6 +30,7 @@ const GROUP_CONFIG: Record<SubjectGroup, { stripe: string; chip: string; chipTex
   TGAT:      { stripe: "bg-blue-500",   chip: "bg-blue-50",   chipText: "text-blue-700" },
   TPAT:      { stripe: "bg-purple-500", chip: "bg-purple-50", chipText: "text-purple-700" },
   "A-Level": { stripe: "bg-amber-500",  chip: "bg-amber-50",  chipText: "text-amber-700" },
+  GPA:       { stripe: "bg-slate-500",  chip: "bg-slate-50",  chipText: "text-slate-700" },
 }
 
 interface MyScoreCardProps {
@@ -49,10 +52,9 @@ export function MyScoreCard({ relevantSubjects, title }: MyScoreCardProps) {
   // Sort relevant subjects by group (TGAT → TPAT → A-Level) then by code
   const sortedRelevant = useMemo(() => {
     if (!relevantSubjects) return []
-    const order: Record<SubjectGroup, number> = { TGAT: 0, TPAT: 1, "A-Level": 2 }
     return [...relevantSubjects].sort((a, b) => {
-      const ga = order[getSubjectGroup(a)]
-      const gb = order[getSubjectGroup(b)]
+      const ga = GROUP_ORDER[getSubjectGroup(a)]
+      const gb = GROUP_ORDER[getSubjectGroup(b)]
       return ga !== gb ? ga - gb : a.localeCompare(b)
     })
   }, [relevantSubjects])
@@ -131,7 +133,7 @@ export function MyScoreCard({ relevantSubjects, title }: MyScoreCardProps) {
                   {getSubjectLabel(code)}
                 </p>
                 <input
-                  type="number" min={0} max={100} step={0.01} placeholder="0"
+                  type="number" min={0} max={getSubjectMax(code)} step={0.01} placeholder="0"
                   value={value}
                   aria-label={getSubjectLabel(code)}
                   onChange={(e) => setSubjectScore(code, e.target.value)}

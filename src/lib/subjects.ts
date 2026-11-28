@@ -41,19 +41,41 @@ export const SUBJECT_LABELS: Record<string, string> = {
   a_lv_87: "A-Level ภาษาจีน",
   a_lv_88: "A-Level ภาษาบาลี",
   a_lv_89: "A-Level ภาษาสเปน",
-  // Non-test weights that mytcas keeps in the weights JSON
-  gpax:    "GPAX เกรดเฉลี่ยสะสม",
+  // Grades (0–4) — labels from mytcas's own subject table (course.mytcas.com bundle, TCAS70)
+  gpax:        "GPAX เกรดเฉลี่ยสะสม",
+  gpax5_score: "GPAX 5 ภาคเรียน",
+  gpax6_score: "GPAX 6 ภาคเรียน",
+  gpa21:       "GPA ภาษาไทย",
+  gpa22:       "GPA คณิตศาสตร์",
+  gpa23:       "GPA วิทยาศาสตร์และเทคโนโลยี",
+  gpa24:       "GPA สังคมศึกษา",
+  gpa25:       "GPA สุขศึกษาและพลศึกษา",
+  gpa26:       "GPA ศิลปะ",
+  gpa27:       "GPA การงานอาชีพและเทคโนโลยี",
+  gpa28:       "GPA ภาษาต่างประเทศ",
+  gpa29:       "GPA การศึกษาค้นคว้าด้วยตนเอง (IS)",
+  gpa22_23:    "GPA คณิตศาสตร์และวิทยาศาสตร์",
+  gpa22_23_28: "GPA คณิตศาสตร์ วิทยาศาสตร์ และภาษาต่างประเทศ",
 }
+
+/** Grade keys (gpax, gpa21…) are entered on a 0–4 scale; everything else is 0–100. */
+export function getSubjectMax(code: string): number {
+  return code.startsWith("gpa") ? 4 : 100
+}
+
+export const GROUP_ORDER: Record<SubjectGroup, number> = { TGAT: 0, TPAT: 1, "A-Level": 2, GPA: 3 }
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
-export type SubjectGroup = "TGAT" | "TPAT" | "A-Level"
+export type SubjectGroup = "TGAT" | "TPAT" | "A-Level" | "GPA"
 
 export interface SubjectWeight {
   code:    string
   label:   string
   weight:  number
   group:   SubjectGroup
+  /** Full mark for one input — 4 for grades, 100 for test scores */
+  max:     number
   /** BestOf = กรณี cal_type: ระบบเลือกคะแนนสูงสุดจากรายวิชาเหล่านี้ */
   bestOf?: {
     codes:  string[]
@@ -71,6 +93,7 @@ export function stripALevelPrefix(label: string): string {
 export function getSubjectGroup(code: string): SubjectGroup {
   if (code.startsWith("tgat")) return "TGAT"
   if (code.startsWith("tpat")) return "TPAT"
+  if (code.startsWith("gpa")) return "GPA"
   return "A-Level"
 }
 
@@ -90,7 +113,6 @@ export function getSubjectLabel(code: string): string {
  */
 export function weightsToSubjects(weights: Record<string, unknown>): SubjectWeight[] {
   const result: SubjectWeight[] = []
-  const groupOrder: Record<SubjectGroup, number> = { TGAT: 0, TPAT: 1, "A-Level": 2 }
 
   // ── Parse BestOf group (cal_* keys) ────────────────────────────────────────
   const calSum      = weights["cal_score_sum"]
@@ -114,6 +136,7 @@ export function weightsToSubjects(weights: Record<string, unknown>): SubjectWeig
       label: getSubjectLabel(code),
       weight,
       group: getSubjectGroup(code),
+      max:   getSubjectMax(code),
     })
   }
 
@@ -125,6 +148,7 @@ export function weightsToSubjects(weights: Record<string, unknown>): SubjectWeig
       label:  `เลือกดีที่สุด (${shortNames.join(" / ")})`,
       weight: calSum,
       group:  "A-Level",
+      max:    100,
       bestOf: {
         codes:  bestOfCodes,
         labels: bestOfCodes.map((c) => getSubjectLabel(c)),
@@ -133,7 +157,7 @@ export function weightsToSubjects(weights: Record<string, unknown>): SubjectWeig
   }
 
   return result.sort((a, b) => {
-    const diff = groupOrder[a.group] - groupOrder[b.group]
+    const diff = GROUP_ORDER[a.group] - GROUP_ORDER[b.group]
     return diff !== 0 ? diff : a.code.localeCompare(b.code)
   })
 }
@@ -151,7 +175,7 @@ export function calculateWeightedScore(
     } else {
       val = parseFloat(scores[s.code] ?? "") || 0
     }
-    return total + (val * s.weight) / 100
+    return total + (Math.min(val, s.max) / s.max) * s.weight
   }, 0)
 }
 

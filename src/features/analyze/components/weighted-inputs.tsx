@@ -37,6 +37,12 @@ const GROUP_CONFIG: Record<
     border: "border-amber-100",
     dot: "bg-amber-500",
   },
+  GPA: {
+    bg: "bg-slate-50",
+    text: "text-slate-700",
+    border: "border-slate-100",
+    dot: "bg-slate-500",
+  },
 }
 
 // ── Subject row ───────────────────────────────────────────────────────────────
@@ -56,7 +62,7 @@ const SubjectRow = memo(function SubjectRow({
   const cfg = GROUP_CONFIG[subject.group]
   const numVal = parseFloat(score)
   const hasValue = score !== "" && !isNaN(numVal)
-  const contribution = hasValue ? (numVal * subject.weight) / 100 : null
+  const contribution = hasValue ? (Math.min(numVal, subject.max) / subject.max) * subject.weight : null
 
   return (
     <div className="flex items-center gap-3 py-3 border-b border-gray-50 last:border-0">
@@ -68,7 +74,7 @@ const SubjectRow = memo(function SubjectRow({
       </div>
       <div className="flex items-center gap-1 flex-shrink-0">
         <input
-          type="number" min={0} max={100} step={0.01} placeholder="0" value={score}
+          type="number" min={0} max={subject.max} step={0.01} placeholder="0" value={score}
           aria-label={subject.label}
           onChange={(e) => onChange(subject.code, e.target.value)}
           className={cn(
@@ -78,7 +84,7 @@ const SubjectRow = memo(function SubjectRow({
             hasValue ? "border-gray-300 bg-white text-gray-900" : "border-gray-200 bg-gray-50 text-gray-400"
           )}
         />
-        <span className="text-xs text-gray-300">/100</span>
+        <span className="text-xs text-gray-300">/{subject.max}</span>
       </div>
       <div className="hidden sm:block w-14 text-right flex-shrink-0">
         {contribution !== null ? (
