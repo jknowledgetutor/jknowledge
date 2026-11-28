@@ -106,7 +106,7 @@ function SlotCard({
   isLowestMin:  boolean
   isMostSeats:  boolean
 }) {
-  const { faculty, userScore, chance, gap, latestMinScore, latestAvgScore, latestMaxScore, latestSeats, trend } = result
+  const { faculty, userScore, chance, gap, latestYear, latestMinScore, highChanceThreshold, latestMaxScore, latestSeats, trend } = result
   const color      = CHANCE_CONFIG[chance]
   const chanceIc   = chanceIconConfig[chance]
   const trendIc    = trendConfig[trend]
@@ -169,7 +169,7 @@ function SlotCard({
       <ScorePositionBar
         userScore={userScore}
         minScore={latestMinScore}
-        avgScore={latestAvgScore}
+        highThreshold={highChanceThreshold}
         chance={chance}
       />
 
@@ -190,15 +190,15 @@ function SlotCard({
           "rounded-lg px-2 py-2",
           isLowestMin ? "bg-green-50 ring-1 ring-green-200" : "bg-gray-50"
         )}>
-          <p className="text-[10px] text-gray-500">ต่ำสุด</p>
+          <p className="text-[10px] text-gray-500">ต่ำสุดปี {latestYear}</p>
           <p className="mt-0.5 text-sm font-bold tabular-nums text-gray-800">
             {latestMinScore.toFixed(1)}
           </p>
         </div>
         <div className="rounded-lg bg-gray-50 px-2 py-2">
-          <p className="text-[10px] text-gray-500">เฉลี่ย</p>
+          <p className="text-[10px] text-gray-500">เกณฑ์โอกาสสูง</p>
           <p className="mt-0.5 text-sm font-bold tabular-nums text-gray-800">
-            {latestAvgScore.toFixed(1)}
+            {highChanceThreshold !== null ? highChanceThreshold.toFixed(1) : "–"}
           </p>
         </div>
         <div className="rounded-lg bg-gray-50 px-2 py-2">

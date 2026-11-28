@@ -1,6 +1,9 @@
 import { describe, it, expect } from "vitest"
 import {
   normalizeProgram,
+  trackKey,
+  joinLabel,
+  displayProgram,
   normalizeMajor,
   normalizeDetail,
   looseProgram,
@@ -113,5 +116,100 @@ describe("looseFacultyKey", () => {
       uni
     )
     expect(civil).not.toBe(elec)
+  })
+})
+
+// Real program strings from the DB (มข.) that used to collapse to the same
+// label via normalizeProgram — users saw 5+ identical rows with different scores.
+describe("displayProgram", () => {
+  it("keeps the major that follows the parenthesised field", () => {
+    expect(displayProgram("วิทยาศาสตรบัณฑิต (สาธารณสุขศาสตร์) สาธารณสุขศาสตร์ วิชาเอก : อนามัยสิ่งแวดล้อม"))
+      .toBe("สาธารณสุขศาสตร์ · อนามัยสิ่งแวดล้อม")
+    expect(displayProgram("วิทยาศาสตรบัณฑิต (สาธารณสุขศาสตร์) สาธารณสุขศาสตร์ วิชาเอก : อาชีวอนามัยและความปลอดภัย"))
+      .toBe("สาธารณสุขศาสตร์ · อาชีวอนามัยและความปลอดภัย")
+    expect(displayProgram("วิทยาศาสตรบัณฑิต (สถิติและวิทยาการข้อมูล) สถิติศาสตร์"))
+      .toBe("สถิติและวิทยาการข้อมูล · สถิติศาสตร์")
+    expect(displayProgram("วิทยาศาสตรบัณฑิต (การประมง) การประมง แผนที่ 2")).toBe("การประมง · แผนที่ 2")
+  })
+
+  it("drops the tail when it only repeats the field", () => {
+    expect(displayProgram("วิทยาศาสตรบัณฑิต (เกษตรศาสตร์) เกษตรศาสตร์")).toBe("เกษตรศาสตร์")
+    expect(displayProgram("วิทยาศาสตรบัณฑิต (สถิติและวิทยาการข้อมูล) สถิติและวิทยาการข้อมูล"))
+      .toBe("สถิติและวิทยาการข้อมูล")
+  })
+
+  it("strips repeated degree names and program-type parens, keeping the major", () => {
+    expect(displayProgram(
+      "บริหารธุรกิจบัณฑิต (หลักสูตรนานาชาติ) บริหารธุรกิจบัณฑิต (หลักสูตรนานาชาติ) วิชาเอกการตลาดระหว่างประเทศ"
+    )).toBe("การตลาดระหว่างประเทศ · หลักสูตรนานาชาติ")
+    expect(displayProgram("บริหารธุรกิจบัณฑิต (หลักสูตรนานาชาติ) ธุรกิจสากล")).toBe("ธุรกิจสากล · หลักสูตรนานาชาติ")
+  })
+
+  it("only removes the field as a whole word, never inside a longer major", () => {
+    expect(displayProgram(
+      "การจัดการบัณฑิต (การจัดการนวัตกรรม) การจัดการบัณฑิต การจัดการนวัตกรรม วิชาเอกการจัดการนวัตกรรมชีวภาพ"
+    )).toBe("การจัดการนวัตกรรม · การจัดการนวัตกรรมชีวภาพ")
+  })
+
+  it("collapses a duplicated name and messy whitespace", () => {
+    expect(displayProgram("บัญชีบัณฑิต บัญชีบัณฑิต")).toBe("บัญชีบัณฑิต")
+    expect(displayProgram("บัญชีบัณฑิต   บัญชี ")).toBe("บัญชีบัณฑิต บัญชี")
+  })
+
+  it("uses the program name when the parens only hold a program type", () => {
+    expect(displayProgram("หลักสูตรวิทยาศาสตรบัณฑิต สาขาวิชาวิทยาศาสตร์ชีวการแพทย์ (นานาชาติ)"))
+      .toBe("วิทยาศาสตร์ชีวการแพทย์ · หลักสูตรนานาชาติ")
+    expect(displayProgram("ภูมิสถาปัตยกรรมศาสตรบัณฑิต (โครงการพิเศษ)")).toBe("ภูมิสถาปัตยกรรมศาสตรบัณฑิต · โครงการพิเศษ")
+  })
+
+  it("keeps the degree abbreviation when the field is in parens, so วท.บ./ศษ.บ. differ", () => {
+    expect(displayProgram("วท.บ.(ฟิสิกส์)")).toBe("ฟิสิกส์ (วท.บ.)")
+    expect(displayProgram("ศษ.บ.(ฟิสิกส์)")).toBe("ฟิสิกส์ (ศษ.บ.)")
+  })
+
+  it("matches normalizeProgram for abbreviated degrees and empty input", () => {
+    expect(displayProgram("วท.บ. สาขาวิชาเกษตรศาสตร์")).toBe("เกษตรศาสตร์")
+    expect(displayProgram(null)).toBe("")
+  })
+})
+
+describe("joinLabel", () => {
+  it("skips parts already contained in an earlier part", () => {
+    expect(joinLabel(["วิทยาลัยนานาชาติ", "ธุรกิจสากล · หลักสูตรนานาชาติ", "หลักสูตรนานาชาติ", undefined]))
+      .toBe("วิทยาลัยนานาชาติ · ธุรกิจสากล · หลักสูตรนานาชาติ")
+  })
+
+  it("keeps distinct parts and drops empties", () => {
+    expect(joinLabel(["คณะวิทยาศาสตร์", "ฟิสิกส์", "", null, "ภาคพิเศษ"])).toBe("คณะวิทยาศาสตร์ · ฟิสิกส์ · ภาคพิเศษ")
+  })
+})
+
+// Real `detail` strings from programs that list several admission tracks in one year.
+describe("trackKey", () => {
+  it("maps format variants of the same numbered track to one key", () => {
+    const variants = [
+      "รอบที่ 3 Admission รูปแบบที่ 1",
+      "โครงการรอบที่ 3 Admission รูปแบบที่ 1",
+      "admission (แบบที่ 1)",
+      "เกณฑ์การคัดเลือกรูปแบบที่ 1",
+      "โครงการคัดเลือกบุคคลเข้าศึกษาระดับปริญญาตรี รอบที่ 3 Admission รูปแบบ 1",
+    ]
+    expect(new Set(variants.map(trackKey))).toEqual(new Set(["รูปแบบ1"]))
+    expect(trackKey("รอบที่ 3 Admission รูปแบบที่ 2")).toBe("รูปแบบ2")
+  })
+
+  it("treats generic admission boilerplate as the default track", () => {
+    for (const d of ["", "Admission", "Admissions", "รอบแอดมิชชัน", "รับผ่านระบบ Admission",
+      "การคัดเลือกผ่านระบบกลาง Admissions", "Admission 1",
+      "โครงการการคัดเลือกบุคคลเข้าศึกษาระดับปริญญาตรี รอบที่ 3 รับตรงร่วมกัน (Admission 1)"]) {
+      expect(trackKey(d)).toBe("")
+    }
+  })
+
+  it("keeps meaningful track names and normalises exam names", () => {
+    expect(trackKey("Admission รูปแบบใช้ผลคะแนนสอบ A-Level"))
+      .toBe(trackKey("รอบที่ 3 Admission รูปแบบใช้ผลคะแนนสอบ A-Level"))
+    expect(trackKey("การคัดเลือกผ่านระบบกลาง Admissions (สำหรับวุฒิอาชีวศึกษา)")).toBe("สำหรับวุฒิอาชีวศึกษา")
+    expect(trackKey("Admission รูปแบบใช้ผลคะแนนสอบ TGAT/TPAT")).not.toBe(trackKey("Admission รูปแบบใช้ผลคะแนนสอบ A-Level"))
   })
 })

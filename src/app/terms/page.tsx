@@ -138,7 +138,7 @@ export default function TermsPage() {
 
           <Section id="data-accuracy" title="4. ความถูกต้องของข้อมูล TCAS">
             <p>
-              ข้อมูลคะแนนตัด คะแนนเฉลี่ย และจำนวนที่นั่ง อ้างอิงจาก{" "}
+              ข้อมูลคะแนนต่ำสุด คะแนนสูงสุด และจำนวนที่นั่ง อ้างอิงจาก{" "}
               <a
                 href="https://www.mytcas.com/"
                 target="_blank"

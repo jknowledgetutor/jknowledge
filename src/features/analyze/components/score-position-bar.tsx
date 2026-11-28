@@ -8,27 +8,29 @@ import { MapPin } from "lucide-react"
 interface ScorePositionBarProps {
   userScore: number
   minScore: number
-  avgScore: number
+  /** เกณฑ์โอกาสสูง (ประมาณการ) — null = ข้อมูลไม่พอ ไม่แสดงโซนโอกาสสูง */
+  highThreshold: number | null
   chance: AdmissionChance
 }
 
 export function ScorePositionBar({
   userScore,
   minScore,
-  avgScore,
+  highThreshold,
   chance,
 }: ScorePositionBarProps) {
-  // แสดงในช่วง minScore-5 ถึง avgScore+5 เพื่อให้เห็นชัด
+  // แสดงในช่วง minScore-8 ถึง เกณฑ์โอกาสสูง+8 เพื่อให้เห็นชัด
+  const upper    = highThreshold ?? minScore
   const rangeMin = Math.max(0, minScore - 8)
-  const rangeMax = Math.min(100, avgScore + 8)
-  const range = rangeMax - rangeMin
+  const rangeMax = Math.min(100, upper + 8)
+  const range = Math.max(1, rangeMax - rangeMin)
 
   const toPercent = (val: number) =>
     Math.min(100, Math.max(0, ((val - rangeMin) / range) * 100))
 
   const userPct = toPercent(userScore)
   const minPct = toPercent(minScore)
-  const avgPct = toPercent(avgScore)
+  const highPct = highThreshold !== null ? toPercent(highThreshold) : 100
 
   // Hero moment: dot slides from 0% → userPct on mount.
   // Initial render uses left:0 so the transition has somewhere to come from.
@@ -65,16 +67,18 @@ export function ScorePositionBar({
           className="absolute top-0 left-0 h-full rounded-l-full bg-slate-100"
           style={{ width: `${minPct}%` }}
         />
-        {/* Zone: competitive (minScore → avgScore) */}
+        {/* Zone: competitive (minScore → highThreshold) */}
         <div
-          className="absolute top-0 h-full bg-yellow-100"
-          style={{ left: `${minPct}%`, width: `${avgPct - minPct}%` }}
+          className={cn("absolute top-0 h-full bg-yellow-100", highThreshold === null && "rounded-r-full")}
+          style={{ left: `${minPct}%`, width: `${highPct - minPct}%` }}
         />
-        {/* Zone: high (avgScore →) */}
-        <div
-          className="absolute top-0 right-0 h-full rounded-r-full bg-green-100"
-          style={{ left: `${avgPct}%` }}
-        />
+        {/* Zone: high (highThreshold →) */}
+        {highThreshold !== null && (
+          <div
+            className="absolute top-0 right-0 h-full rounded-r-full bg-green-100"
+            style={{ left: `${highPct}%` }}
+          />
+        )}
 
         {/* minScore marker — label pinned left if near edge */}
         <div
@@ -92,22 +96,24 @@ export function ScorePositionBar({
           </span>
         </div>
 
-        {/* avgScore marker — label pinned below to avoid colliding with minScore label above */}
-        <div
-          className="absolute top-0 h-full w-0.5 bg-yellow-500"
-          style={{ left: `${avgPct}%` }}
-        >
-          <span
-            className="absolute -bottom-5 whitespace-nowrap text-xs text-yellow-600"
-            style={{
-              right: avgPct > 85 ? "0" : "auto",
-              left: avgPct > 85 ? "auto" : avgPct < 15 ? "0" : "50%",
-              transform: avgPct > 85 || avgPct < 15 ? "none" : "translateX(-50%)",
-            }}
+        {/* highThreshold marker — label pinned below to avoid colliding with minScore label above */}
+        {highThreshold !== null && (
+          <div
+            className="absolute top-0 h-full w-0.5 bg-yellow-500"
+            style={{ left: `${highPct}%` }}
           >
-            คะแนนเฉลี่ย {avgScore.toFixed(0)}
-          </span>
-        </div>
+            <span
+              className="absolute -bottom-5 whitespace-nowrap text-xs text-yellow-700"
+              style={{
+                right: highPct > 85 ? "0" : "auto",
+                left: highPct > 85 ? "auto" : highPct < 15 ? "0" : "50%",
+                transform: highPct > 85 || highPct < 15 ? "none" : "translateX(-50%)",
+              }}
+            >
+              เกณฑ์โอกาสสูง {highThreshold.toFixed(0)}
+            </span>
+          </div>
+        )}
 
         {/* User score dot — slides from 0% to final position on mount */}
         <div

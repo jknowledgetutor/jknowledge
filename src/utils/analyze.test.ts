@@ -1,37 +1,77 @@
 import { describe, it, expect } from "vitest"
-import { calculateAdmissionChance, calculateTrend, CHANCE_CONFIG } from "./analyze"
-import type { YearlyScore } from "@/types/tcas"
+import {
+  buildAdmissionResult,
+  calculateAdmissionChance,
+  calculateTrend,
+  CHANCE_CONFIG,
+  getHighChanceThreshold,
+} from "./analyze"
+import type { FacultyWithScores, YearlyScore } from "@/types/tcas"
+
+const score = (year: number, minScore: number): YearlyScore => ({ year, minScore })
+
+describe("getHighChanceThreshold", () => {
+  it("is the highest min score of the 3 most recent years", () => {
+    // 2565 (90) is outside the window and must be ignored.
+    const scores = [score(2565, 90), score(2566, 70), score(2567, 75), score(2568, 72)]
+    expect(getHighChanceThreshold(scores)).toBe(75)
+  })
+
+  it("is order-independent", () => {
+    expect(getHighChanceThreshold([score(2568, 72), score(2566, 70), score(2567, 75)])).toBe(75)
+  })
+
+  it("is null with fewer than two years of data", () => {
+    expect(getHighChanceThreshold([])).toBeNull()
+    expect(getHighChanceThreshold([score(2568, 60)])).toBeNull()
+  })
+
+  it("works with exactly two years", () => {
+    expect(getHighChanceThreshold([score(2567, 61), score(2568, 60)])).toBe(61)
+  })
+})
 
 describe("calculateAdmissionChance", () => {
-  // min = 60, avg = 75
-  it("returns 'high' when score is at or above the average", () => {
-    expect(calculateAdmissionChance(75, 60, 75)).toBe("high")
-    expect(calculateAdmissionChance(90, 60, 75)).toBe("high")
+  // latest min = 60, high threshold = 68
+  it("returns 'high' at or above the threshold", () => {
+    expect(calculateAdmissionChance(68, 60, 68)).toBe("high")
+    expect(calculateAdmissionChance(90, 60, 68)).toBe("high")
   })
 
-  it("returns 'competitive' when score is between min (inclusive) and avg", () => {
-    expect(calculateAdmissionChance(60, 60, 75)).toBe("competitive")
-    expect(calculateAdmissionChance(74.9, 60, 75)).toBe("competitive")
+  it("returns 'competitive' between latest min (inclusive) and the threshold", () => {
+    expect(calculateAdmissionChance(60, 60, 68)).toBe("competitive")
+    expect(calculateAdmissionChance(67.9, 60, 68)).toBe("competitive")
   })
 
-  it("returns 'low' when score is below the minimum", () => {
-    expect(calculateAdmissionChance(59.9, 60, 75)).toBe("low")
-    expect(calculateAdmissionChance(0, 60, 75)).toBe("low")
+  it("returns 'low' below the latest min", () => {
+    expect(calculateAdmissionChance(59.9, 60, 68)).toBe("low")
+    expect(calculateAdmissionChance(0, 60, 68)).toBe("low")
   })
 
-  it("treats the avg boundary as 'high' and the min boundary as 'competitive'", () => {
-    // Exact boundaries are the classic off-by-one risk for this gate.
-    expect(calculateAdmissionChance(75, 60, 75)).toBe("high")
-    expect(calculateAdmissionChance(60, 60, 75)).toBe("competitive")
+  it("never returns 'high' when there is no threshold (single year of data)", () => {
+    expect(calculateAdmissionChance(99, 60, null)).toBe("competitive")
+    expect(calculateAdmissionChance(50, 60, null)).toBe("low")
+  })
+})
+
+describe("buildAdmissionResult", () => {
+  const faculty = (scores: YearlyScore[]) => ({ scores }) as unknown as FacultyWithScores
+
+  it("returns null when the faculty has no scores", () => {
+    expect(buildAdmissionResult(faculty([]), 70)).toBeNull()
+  })
+
+  it("uses the latest year for min/gap and the 3-year window for the threshold", () => {
+    const r = buildAdmissionResult(faculty([score(2566, 70), score(2568, 65), score(2567, 74)]), 72)!
+    expect(r.latestYear).toBe(2568)
+    expect(r.latestMinScore).toBe(65)
+    expect(r.gap).toBe(7)
+    expect(r.highChanceThreshold).toBe(74)
+    expect(r.chance).toBe("competitive")
   })
 })
 
 describe("calculateTrend", () => {
-  const score = (year: number, minScore: number): YearlyScore => ({
-    year,
-    minScore,
-    avgScore: minScore + 5,
-  })
 
   it("returns 'stable' with fewer than two years of data", () => {
     expect(calculateTrend([])).toBe("stable")

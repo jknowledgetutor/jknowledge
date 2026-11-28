@@ -7,6 +7,7 @@ import { FIELD_COLORS, FIELD_LABELS } from "../lib/field-labels"
 import { trackFacultyClick } from "@/lib/analytics"
 import type { FacultyPreview, FacultyField } from "@/types/tcas"
 import { Search, ChevronRight, ArrowUpDown } from "lucide-react"
+import { joinLabel } from "@/lib/normalize-faculty"
 
 type SortKey = "min-asc" | "min-desc" | "seats-desc" | "name"
 
@@ -197,9 +198,7 @@ function FacultyRow({
   faculty: FacultyPreview
   universitySlug: string
 }) {
-  const displayName = [f.name, f.program, f.majorName, f.detail]
-    .filter(Boolean)
-    .join(" · ")
+  const displayName = joinLabel([f.name, f.program, f.majorName, f.detail])
 
   const fieldColor = FIELD_COLORS[f.field] ?? FIELD_COLORS.other
   const fieldLabel = FIELD_LABELS[f.field] ?? "อื่นๆ"
@@ -245,12 +244,6 @@ function FacultyRow({
                   <p className="text-xs text-gray-400">ต่ำสุด</p>
                   <p className="text-sm font-bold text-red-500">
                     {f.latestMinScore.toFixed(2)}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs text-gray-400">เฉลี่ย</p>
-                  <p className="text-sm font-semibold text-amber-500">
-                    {f.latestAvgScore?.toFixed(2) ?? "—"}
                   </p>
                 </div>
                 {f.latestSeats !== null && (

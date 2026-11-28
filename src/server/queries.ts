@@ -1,8 +1,9 @@
 import { unstable_cache } from "next/cache"
 import { prisma } from "@/lib/prisma"
-import { looseFacultyKey, normalizeDetail, normalizeMajor, normalizeProgram } from "@/lib/normalize-faculty"
+import { displayProgram, looseFacultyKey, normalizeDetail, normalizeMajor } from "@/lib/normalize-faculty"
 import {
   getCanonicalMajorKey,
+  majorSlugFromFaculty,
   majorSlugFromKey,
   parseMajorSlug,
   type CanonicalMajorParts,
@@ -64,6 +65,30 @@ function sortFacultyRows<T extends { name: string; program: string; majorName: s
       "th"
     )
   )
+}
+
+/**
+ * Display program per row. Rows whose full label (name · program · major · detail)
+ * still collides on the same page fall back to the raw program text, so users
+ * never see two identical entries with different scores.
+ */
+function distinctPrograms<T extends {
+  name: string
+  program: string
+  majorName: string | null
+  detail: string | null
+}>(rows: T[]): Map<T, string> {
+  const label = (f: T, program: string) =>
+    [f.name, program, normalizeMajor(f.majorName), normalizeDetail(f.detail, f.name)].join("|")
+  const counts = new Map<string, number>()
+  for (const f of rows) {
+    const k = label(f, displayProgram(f.program))
+    counts.set(k, (counts.get(k) ?? 0) + 1)
+  }
+  return new Map(rows.map((f) => {
+    const shown = displayProgram(f.program)
+    return [f, counts.get(label(f, shown))! > 1 ? f.program.replace(/\s+/g, " ").trim() : shown]
+  }))
 }
 
 // ── Universities ──────────────────────────────────────────────────────────────
@@ -145,20 +170,21 @@ export const getFacultiesByUniSlug = unstable_cache(
       },
     })
     const uniName = rows[0]?.university.name ?? ""
+    const list = sortFacultyRows(deduplicateFacultyRows(rows, uniName))
+    const programs = distinctPrograms(list)
 
-    return sortFacultyRows(deduplicateFacultyRows(rows, uniName)).map((f) => {
+    return list.map((f) => {
         const latest = f.scores[0] ?? null
         return {
           id: f.id,
           slug: f.slug,
           name: f.name,
-          program: normalizeProgram(f.program),
+          program: programs.get(f)!,
           majorName: normalizeMajor(f.majorName) || undefined,
           detail: normalizeDetail(f.detail, f.name) || undefined,
           field: f.field as unknown as FacultyField,
           latestYear: latest?.year ?? null,
           latestMinScore: latest?.minScore ?? null,
-          latestAvgScore: latest?.avgScore ?? null,
           latestSeats: latest?.seats ?? null,
           scoreCount: f._count.scores,
         }
@@ -184,12 +210,14 @@ export const getFacultiesByUniversityId = unstable_cache(
       },
     })
     const uniName = rows[0]?.university.name ?? ""
+    const list = sortFacultyRows(deduplicateFacultyRows(rows, uniName))
+    const programs = distinctPrograms(list)
 
-    return sortFacultyRows(deduplicateFacultyRows(rows, uniName)).map((f) => ({
+    return list.map((f) => ({
         id: f.id,
         universityId: f.universityId,
         name: f.name,
-        program: normalizeProgram(f.program),
+        program: programs.get(f)!,
         majorName: normalizeMajor(f.majorName) || undefined,
         detail: normalizeDetail(f.detail, f.name) || undefined,
         field: f.field as unknown as FacultyField,
@@ -257,7 +285,7 @@ export async function getCompareSlots(facultyIds: string[]): Promise<CompareSlot
       id:           r.id,
       universityId: r.universityId,
       name:         r.name,
-      program:      normalizeProgram(r.program),
+      program:      displayProgram(r.program),
       majorName:    normalizeMajor(r.majorName) || undefined,
       detail:       normalizeDetail(r.detail, r.name) || undefined,
       requirement:  r.requirement
@@ -291,10 +319,11 @@ async function _getFacultyWithScores(facultyId: string): Promise<FacultyWithScor
     universityId: f.universityId,
     slug: f.slug,
     name: f.name,
-    program: normalizeProgram(f.program),
+    program: displayProgram(f.program),
     majorName: normalizeMajor(f.majorName) || undefined,
     detail: normalizeDetail(f.detail, f.name) || undefined,
     field: f.field as unknown as FacultyField,
+    majorSlug: majorSlugFromFaculty(f),
     university: {
       id: f.university.id,
       slug: f.university.slug,
@@ -307,7 +336,6 @@ async function _getFacultyWithScores(facultyId: string): Promise<FacultyWithScor
     scores: f.scores.map((s) => ({
       year: s.year,
       minScore: s.minScore,
-      avgScore: s.avgScore,
       maxScore: s.maxScore ?? undefined,
       seats: s.seats ?? undefined,
     })),
@@ -320,7 +348,7 @@ export async function getFacultyWithScores(
   // Per-id keyParts — guards against the "shared cache key returns stale null" bug.
   return unstable_cache(
     () => _getFacultyWithScores(facultyId),
-    ["faculty-with-scores", facultyId],
+    ["faculty-with-scores-v2", facultyId], // v2: added majorSlug (old entries lack it)
     { revalidate: 1800, tags: ["faculties", "tcas-scores"] }
   )()
 }
@@ -338,7 +366,6 @@ export interface MajorComparisonEntry {
   university:       University
   latestYear:       number | null
   latestMinScore:   number | null
-  latestAvgScore:   number | null
   latestMaxScore:   number | null
   latestSeats:      number | null
   scoreCount:       number
@@ -398,7 +425,7 @@ async function _getMajorComparison(slug: string): Promise<MajorComparisonResult 
     return {
       facultyId:   f.id,
       facultyName: f.name,
-      program:     normalizeProgram(f.program),
+      program:     displayProgram(f.program),
       majorName:   normalizeMajor(f.majorName) || undefined,
       detail:      normalizeDetail(f.detail, f.name) || undefined,
       university: {
@@ -412,14 +439,12 @@ async function _getMajorComparison(slug: string): Promise<MajorComparisonResult 
       },
       latestYear:     latest?.year     ?? null,
       latestMinScore: latest?.minScore ?? null,
-      latestAvgScore: latest?.avgScore ?? null,
       latestMaxScore: latest?.maxScore ?? null,
       latestSeats:    latest?.seats    ?? null,
       scoreCount:     f.scores.length,
       scores: f.scores.map((s) => ({
         year:     s.year,
         minScore: s.minScore,
-        avgScore: s.avgScore,
         maxScore: s.maxScore ?? undefined,
         seats:    s.seats    ?? undefined,
       })),
@@ -582,7 +607,7 @@ export const getMinScoresLatest = unstable_cache(
     return rows.map((r) => ({
       facultyId:           r.faculty.id,
       facultyName:         r.faculty.name,
-      program:             normalizeProgram(r.faculty.program),
+      program:             displayProgram(r.faculty.program),
       majorName:           normalizeMajor(r.faculty.majorName) || null,
       field:               r.faculty.field as string,
       minScore:            r.minScore,

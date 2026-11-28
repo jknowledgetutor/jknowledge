@@ -9,7 +9,7 @@ import {
   getCompareSlots,
   type CompareSlotData,
 } from "./queries"
-import { calculateAdmissionChance, calculateTrend } from "@/utils/analyze"
+import { buildAdmissionResult } from "@/utils/analyze"
 import { prisma } from "@/lib/prisma"
 import { COMPARE_MAX_SLOTS, type AdmissionResult, type Faculty, type RequirementData } from "@/types/tcas"
 
@@ -26,12 +26,9 @@ export async function savePendingHistoryAction(
     if (!supabaseId) return
 
     const faculty = await getFacultyWithScores(facultyId)
-    if (!faculty || faculty.scores.length === 0) return
-
-    const sorted = [...faculty.scores].sort((a, b) => b.year - a.year)
-    const latest = sorted[0]
-    const chance = calculateAdmissionChance(userScore, latest.minScore, latest.avgScore)
-    const gap    = userScore - latest.minScore
+    const result  = faculty && buildAdmissionResult(faculty, userScore)
+    if (!result) return
+    const { chance, gap } = result
 
     const user = await prisma.user.upsert({
       where:  { supabaseId },
@@ -157,13 +154,9 @@ export async function analyzeAction(
   if (!facultyId || isNaN(userScore)) return null
 
   const faculty = await getFacultyWithScores(facultyId)
-  if (!faculty || faculty.scores.length === 0) return null
-
-  const sorted = [...faculty.scores].sort((a, b) => b.year - a.year)
-  const latest = sorted[0]
-
-  const chance = calculateAdmissionChance(userScore, latest.minScore, latest.avgScore)
-  const gap    = userScore - latest.minScore
+  const result  = faculty && buildAdmissionResult(faculty, userScore)
+  if (!result) return null
+  const { chance, gap } = result
 
   // ── Save PredictionHistory (ถ้า user ล็อกอินอยู่) ──────────────────────────
   try {
@@ -184,17 +177,7 @@ export async function analyzeAction(
     // ไม่ block ผลลัพธ์ถ้า save ไม่ได้
   }
 
-  return {
-    faculty,
-    userScore,
-    chance,
-    gap,
-    latestMinScore: latest.minScore,
-    latestAvgScore: latest.avgScore,
-    latestMaxScore: latest.maxScore,
-    latestSeats:    latest.seats,
-    trend: calculateTrend(faculty.scores),
-  }
+  return result
 }
 
 // ── Batch compare slot hydration (used on /analyze/compare load) ────────────
@@ -229,22 +212,7 @@ export async function getMultipleAnalysisAction(
       if (!facultyId || isNaN(userScore) || userScore < 0 || userScore > 100) return null
 
       const faculty = await getFacultyWithScores(facultyId)
-      if (!faculty || faculty.scores.length === 0) return null
-
-      const sorted = [...faculty.scores].sort((a, b) => b.year - a.year)
-      const latest = sorted[0]
-
-      return {
-        faculty,
-        userScore,
-        chance: calculateAdmissionChance(userScore, latest.minScore, latest.avgScore),
-        gap:    userScore - latest.minScore,
-        latestMinScore: latest.minScore,
-        latestAvgScore: latest.avgScore,
-        latestMaxScore: latest.maxScore,
-        latestSeats:    latest.seats,
-        trend: calculateTrend(faculty.scores),
-      }
+      return faculty ? buildAdmissionResult(faculty, userScore) : null
     })
   )
 }

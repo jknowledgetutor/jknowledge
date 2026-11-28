@@ -15,8 +15,7 @@ export function ScoreTable({ scores }: ScoreTableProps) {
           <tr className="bg-gray-50 border-b border-gray-100">
             <th className="px-3 py-3 text-left font-semibold text-gray-600 text-xs">ปี</th>
             <th className="px-3 py-3 text-right font-semibold text-gray-600 text-xs">ต่ำสุด</th>
-            <th className="px-3 py-3 text-right font-semibold text-gray-600 text-xs">เฉลี่ย</th>
-            <th className="hidden sm:table-cell px-3 py-3 text-right font-semibold text-gray-600 text-xs">สูงสุด</th>
+            <th className="px-3 py-3 text-right font-semibold text-gray-600 text-xs">สูงสุด</th>
             <th className="hidden sm:table-cell px-3 py-3 text-right font-semibold text-gray-600 text-xs">ที่นั่ง</th>
             <th className="px-3 py-3 text-right font-semibold text-gray-600 text-xs">เทียบปีก่อน</th>
           </tr>
@@ -50,9 +49,6 @@ export function ScoreTable({ scores }: ScoreTableProps) {
                   <span className="font-bold text-red-600 text-sm">{s.minScore.toFixed(2)}</span>
                 </td>
                 <td className="px-3 py-3 text-right">
-                  <span className="font-medium text-amber-600 text-sm">{s.avgScore.toFixed(2)}</span>
-                </td>
-                <td className="hidden sm:table-cell px-3 py-3 text-right">
                   <span className="font-medium text-blue-600 text-sm">
                     {s.maxScore !== undefined ? s.maxScore.toFixed(2) : "—"}
                   </span>
