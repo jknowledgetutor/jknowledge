@@ -738,3 +738,29 @@ COTMES reassign programCode ให้มหาวิทยาลัยสมา�
 ### หมายเหตุ
 - weights มี key เกรด (gpax, gpa21–29) → ต้องใช้ตัวคำนวณใหม่ใน `src/lib/subjects.ts` (หารด้วยคะแนนเต็ม 4) — production ที่ยังรัน main จะคำนวณเกรดผิด + แสดง "gpa22" ดิบ จนกว่าจะ merge
 - Cache: getFacultyRequirement cache 1 ชม. tag `faculties` → กด Revalidate ใน admin
+
+---
+
+## 2026-12-01 — Faculty.campus + reconcile idempotent (เขียน production แล้ว)
+
+### สิ่งที่ทำ
+- `npx prisma migrate deploy` → migration `20261201_faculty_campus` (`ALTER TABLE "Faculty" ADD COLUMN IF NOT EXISTS "campus" TEXT`)
+- `scripts/reconcile-tracks.ts --commit` (ผู้ใช้อนุมัติ) — backup `backups/reconcile-2026-12-01T09-54-55-951Z.json`
+  - reconcile แก้ให้ idempotent (จับคู่ track ด้วย signature + ปีที่ทับ, set ใช้แล้วแบบ global, relabel ทุกแถวของโปรแกรมที่แยก track) และตรวจ second pass ใน transaction เดียวกันก่อน commit
+
+### Schema changes
+- Model Faculty: เพิ่ม field `campus` (String?, nullable) — วิทยาเขตจาก CSV ปีล่าสุด
+
+### ผล (COMMITTED)
+- campus: ตั้งให้ 7,989 คณะ (ค่ามาจาก CSV ทุกแถว ไม่ได้เดา)
+- รวมแถวที่แตก 87 → Faculty 8,120 → 8,034 (refs: PredictionHistory 0, MBTI 0; FacultyRequirement 76 แถวของแถวที่ถูกรวมถูกลบเพราะแถวหลักมีของตัวเองอยู่แล้ว)
+- relabel 173 · สร้างใหม่ 1 · คะแนนแก้ 14 · TcasScore คงที่ 22,284
+- Verify ผ่านทุกข้อ · second pass = 0 ทุกค่า
+- หลัง commit: dry-run ซ้ำ = ไม่มีอะไรต้องเปลี่ยน (same 22,217 · changed/added/removed 0) → idempotent ยืนยันแล้ว
+- ความถูกต้อง: ตรง CSV 22,270 / 22,284 — 14 แถวที่เหลือ (2568) อยู่ใน 34 คณะที่ไม่อยู่ใน CSV (ข้อมูลจาก mytcas API ยุคก่อน) ที่ script ไม่แตะ
+
+### หมายเหตุ
+- พบและแก้: `deduplicateFacultyRows` ไม่รวม campus ใน key → ซ่อนคณะต่างวิทยาเขต (วพบ. พยาบาลแสดง 1 จาก 30 วิทยาลัย) — แก้ใน code (ยังไม่ deploy)
+- ยังเหลือ 271 กลุ่มข้อความเหมือนกันทุก field แต่คนละรหัส — สาเหตุ: รหัสหลักสูตรเปลี่ยนข้ามปี (เช่น มก. …3101A ปี 2565 → …3102A ปี 2566+) ทำให้หลักสูตรเดียวแตกเป็นหลายแถว
+- Cache: ต้องกด Revalidate (faculties) ใน admin อีกรอบ
+- เว็บจริงที่รัน main ไม่ได้ใช้ campus → ไม่กระทบ; Preview/production ของ branch นี้ต้องมีคอลัมน์แล้ว (มีแล้ว)
