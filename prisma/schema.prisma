@@ -28,6 +28,7 @@ model Faculty {
   universityId String
   slug         String       // fallback identity key (legacy + display)
   programCode  String?      // รหัสหลักสูตร จาก ทปอ. — primary identity (stable across years)
+  campus       String?      // วิทยาเขต จาก CSV ทปอ. (ปีล่าสุด) เช่น "ศูนย์รังสิต", "วิทยาเขตหลัก"
   name         String       // ชื่อคณะ
   program      String       // ชื่อหลักสูตร
   majorName    String?      // แขนง/วิชาเอก (ถ้ามี)

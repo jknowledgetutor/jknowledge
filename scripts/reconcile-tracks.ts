@@ -26,7 +26,7 @@ import { looseFacultyKey, looseMajor, trackKey } from "../src/lib/normalize-facu
 
 const { Client } = createRequire(import.meta.url)("pg")
 
-type DbFaculty = { id: string; universityId: string; uni: string; slug: string; name: string; program: string; majorName: string | null; detail: string | null }
+type DbFaculty = { id: string; universityId: string; uni: string; slug: string; name: string; program: string; majorName: string | null; detail: string | null; campus: string | null }
 type DbScore = { facultyId: string; year: number; programCode: string | null; minScore: number; maxScore: number | null; seats: number | null }
 type Row = NormalizedRow & { universityId: string; lineage: string; track: string }
 
@@ -41,7 +41,9 @@ const normName = (s: string) => s.replace(/\s+/g, " ").trim()
 async function loadDb(c: Pg) {
   const q = async <T,>(sql: string) => (await c.query(sql)).rows as T[]
   const unis = await q<{ id: string; name: string }>(`SELECT id, name FROM "University"`)
-  const faculties = await q<DbFaculty>(`SELECT f.id, f."universityId", u.name uni, f.slug, f.name, f.program, f."majorName", f.detail FROM "Faculty" f JOIN "University" u ON u.id = f."universityId"`)
+  const hasCampus = (await q<{ n: number }>(`SELECT count(*)::int n FROM information_schema.columns WHERE table_name = 'Faculty' AND column_name = 'campus'`))[0].n > 0
+  const faculties = await q<DbFaculty>(`SELECT f.id, f."universityId", u.name uni, f.slug, f.name, f.program, f."majorName", f.detail,
+    ${hasCampus ? "f.campus" : "NULL::text AS campus"} FROM "Faculty" f JOIN "University" u ON u.id = f."universityId"`)
   const scores = await q<DbScore>(`SELECT "facultyId", year, "programCode", "minScore", "maxScore", seats FROM "TcasScore"`)
   const refs = await q<{ facultyId: string; predictions: number; mbti: number; requirement: number }>(`
     SELECT f.id "facultyId",
@@ -58,6 +60,13 @@ async function main() {
   await c.query(APPLY ? "BEGIN" : "BEGIN READ ONLY")
   try {
     await run(c)
+    if (APPLY) {
+      // Idempotency proof: planning again on the data just written must be a no-op.
+      const silent = console.log; console.log = () => {}
+      const again = await run(c, false).finally(() => { console.log = silent })
+      console.log("Second pass:", JSON.stringify(again))
+      if (Object.values(again).some((n) => n !== 0)) throw new Error("Second pass is not a no-op — rolling back")
+    }
     await c.query(COMMIT ? "COMMIT" : "ROLLBACK")
     console.log(COMMIT ? "✅ COMMITTED" : "↩️  ROLLED BACK — nothing persisted")
   } catch (e) {
@@ -68,7 +77,9 @@ async function main() {
   }
 }
 
-async function run(c: Pg) {
+type PlanSummary = { newRows: number; merged: number; changed: number; added: number; removed: number; campus: number; relabel: number }
+
+async function run(c: Pg, apply = APPLY): Promise<PlanSummary> {
   const db = await loadDb(c)
   const uniIdByName = new Map(db.unis.map((u) => [u.name, u.id]))
   const facById = new Map(db.faculties.map((f) => [f.id, f]))
@@ -90,6 +101,8 @@ async function run(c: Pg) {
     add(`${f.universityId}|loose:${looseFacultyKey(f, f.uni)}`, f.id)
   }
   const canonical = (ids: Set<string>) => [...ids].sort((a, b) => nScores(b) - nScores(a) || a.localeCompare(b))[0]
+  // All existing rows of a lineage — after a previous run these are its track rows.
+  const members = new Map<string, Set<string>>()
   const lineageOf = (r: NormalizedRow, universityId: string): string => {
     const major = looseMajor(r.majorName)
     const keys = isCOTMES(r.universityName)
@@ -97,7 +110,14 @@ async function run(c: Pg) {
       : [`${universityId}|code:${r.programCode}|${major}`, `${universityId}|code:${r.programCode}|`]
     keys.push(`${universityId}|loose:${looseFacultyKey(
       { name: r.facultyName, program: r.programName, majorName: r.majorName || null, detail: r.detail || null }, r.universityName)}`)
-    for (const k of keys) { const ids = lineageIdx.get(k); if (ids) return canonical(ids) }
+    for (const k of keys) {
+      const ids = lineageIdx.get(k)
+      if (!ids) continue
+      const canon = canonical(ids)
+      const m = members.get(canon) ?? members.set(canon, new Set([canon])).get(canon)!
+      ids.forEach((id) => m.add(id))
+      return canon
+    }
     return `new:${keys[0]}`
   }
 
@@ -151,11 +171,45 @@ async function run(c: Pg) {
   }
   const byLineage = new Map<string, (typeof targets extends Map<string, infer V> ? V : never)[]>()
   for (const t of targets.values()) (byLineage.get(t.lineage) ?? byLineage.set(t.lineage, []).get(t.lineage)!).push(t)
+  // Idempotency: a previous run already created one row per track. Re-use the
+  // existing row whose own track signature (latest code / trackKey of its detail)
+  // equals the planned track, so a second run plans no changes.
+  const latestCode = (id: string) =>
+    (scoresByFac.get(id) ?? []).reduce<DbScore | null>((a, b) => (!a || b.year > a.year ? b : a), null)?.programCode ?? ""
+  const sigOf = (id: string, lineage: string) => {
+    const f = facById.get(id)!
+    const byCode = codeSplit.has(lineage) && !isCOTMES(f.uni)
+    return [byCode ? latestCode(id) : "", detailSplit.has(lineage) ? trackKey(f.detail) : ""].filter(Boolean).join("|")
+  }
+  const taken = new Set<string>() // global: one existing row can serve only one target
   for (const [lineage, ts] of byLineage) {
     if (lineage.startsWith("new:")) continue
-    // Existing row keeps the default track, else the track with the most years.
-    const keeper = ts.find((t) => t.track === "") ?? [...ts].sort((a, b) => b.rows.length - a.rows.length)[0]
-    keeper.id = lineage
+    const pool = [...(members.get(lineage) ?? new Set([lineage]))].sort((a, b) => nScores(b) - nScores(a) || a.localeCompare(b))
+    const overlap = (id: string, t: { rows: Row[] }) => {
+      const ys = new Set((scoresByFac.get(id) ?? []).map((s) => s.year))
+      return t.rows.filter((r) => ys.has(r.year)).length
+    }
+    const best = (cands: string[], t: { rows: Row[] }) =>
+      cands.sort((a, b) => overlap(b, t) - overlap(a, t) || nScores(b) - nScores(a))[0]
+    // 1) same track signature (ties → most overlapping years)
+    for (const t of ts) {
+      const hit = best(pool.filter((id) => !taken.has(id) && sigOf(id, lineage) === t.track), t)
+      if (hit) { t.id = hit; taken.add(hit) }
+    }
+    // 2) a leftover existing row that already holds some of these years
+    //    (e.g. the default-track row whose old detail looks like another track)
+    for (const t of [...ts].sort((a, b) => b.rows.length - a.rows.length)) {
+      if (t.id) continue
+      const hit = best(pool.filter((id) => !taken.has(id) && overlap(id, t) > 0), t)
+      if (hit) { t.id = hit; taken.add(hit) }
+    }
+    // First run (no track rows yet): the lineage's row keeps the default track,
+    // else the track with the most years.
+    if (!taken.has(lineage)) {
+      const free = ts.filter((t) => !t.id)
+      const keeper = free.find((t) => t.track === "") ?? [...free].sort((a, b) => b.rows.length - a.rows.length)[0]
+      if (keeper) keeper.id = lineage
+    }
   }
 
   // ── Diff ─────────────────────────────────────────────────────────────────────
@@ -196,6 +250,11 @@ async function run(c: Pg) {
   for (const f of db.faculties) if (usedIds.has(f.id)) removed += Math.max(0, nScores(f.id) - (finalCount.get(f.id) ?? 0))
 
   const newTargets = [...targets.values()].filter((t) => !t.id)
+  const latestRow = (t: { rows: Row[] }) => t.rows.reduce((a, b) => (b.year > a.year ? b : a))
+  const campusUpdates = [...targets.values()].filter((t) => t.id && (facById.get(t.id)?.campus ?? "") !== latestRow(t).campus)
+  const relabelPlan = [...targets.values()].filter((t) => t.id && (t.track || detailSplit.has(t.lineage))
+    && (facById.get(t.id)?.detail ?? null) !== (latestRow(t).detail || null)).length
+  const summary: PlanSummary = { newRows: newTargets.length, merged: mergedAway.length, changed, added, removed, campus: campusUpdates.length, relabel: relabelPlan }
   const splitLineages = [...byLineage.entries()].filter(([, ts]) => ts.length > 1)
   const refTotals = (fs: DbFaculty[]) => fs.reduce((a, f) => {
     const r = refsById.get(f.id); return { predictions: a.predictions + (r?.predictions ?? 0), mbti: a.mbti + (r?.mbti ?? 0), requirement: a.requirement + (r?.requirement ?? 0) }
@@ -215,6 +274,15 @@ async function run(c: Pg) {
   console.log(`Existing faculties merged away : ${mergedAway.length}  refs → ${JSON.stringify(refTotals(mergedAway))}`)
   console.log(`Existing faculties not in CSV  : ${untouched.length}  (left as is)`)
   console.log(`Scores: same ${same} · changed ${changed} · added ${added} · removed-from-faculty ${removed}`)
+  console.log(`Campus to set on existing faculties: ${campusUpdates.length}`)
+  if (process.argv.includes("--debug")) {
+    const sig = (id: string) => `${id.slice(-6)}:${JSON.stringify(sigOf(id, [...byLineage.keys()].find((l) => members.get(l)?.has(id)) ?? id))}`
+    console.log("— DEBUG new targets —")
+    newTargets.filter((t) => !t.lineage.startsWith("new:")).slice(0, 8).forEach((t) => console.log(
+      `  ${latestRow(t).universityName} · ${latestRow(t).programName} track=${JSON.stringify(t.track)} years=${t.rows.map((r) => r.year)} pool=[${[...(members.get(t.lineage) ?? [])].map(sig).join(" ")}] split=${codeSplit.has(t.lineage) ? "code" : ""}${detailSplit.has(t.lineage) ? "detail" : ""}`))
+    console.log("— DEBUG merged away —")
+    mergedAway.slice(0, 8).forEach((f) => console.log(`  ${f.uni} · ${f.program} · detail=${JSON.stringify(f.detail)} → into ${resolveMerge(f.id)?.slice(-6)} scores=${(scoresByFac.get(f.id) ?? []).map((s) => s.year + ":" + s.programCode).join(",")}`))
+  }
   console.log("\n— Example: มมส. วิทยาการคอมพิวเตอร์ 10210112220201A —")
   for (const t of targets.values()) if (t.rows.some((r) => r.programCode === "10210112220201A")) console.log("  " + label(t))
   console.log("\n— Split examples —")
@@ -240,7 +308,7 @@ async function run(c: Pg) {
     }, null, 1))
     console.log(`\nPlan written to ${OUT}`)
   }
-  if (!APPLY) return
+  if (!apply) return summary
 
   // ════════ APPLY (inside the caller's transaction) ════════
   console.log(`\n════════ APPLY — ${COMMIT ? "will COMMIT" : "rehearsal, will ROLLBACK"} ════════`)
@@ -263,7 +331,8 @@ async function run(c: Pg) {
 
   // 2. Insert one Faculty per new track. Slug must be unique per university.
   const slugs = new Set(db.faculties.map((f) => `${f.universityId}|${f.slug}`))
-  const ins = { id: [] as string[], uni: [] as string[], slug: [] as string[], code: [] as (string | null)[], name: [] as string[], program: [] as string[], major: [] as (string | null)[], detail: [] as (string | null)[], field: [] as string[] }
+  await c.query(`ALTER TABLE "Faculty" ADD COLUMN IF NOT EXISTS "campus" TEXT`) // = migration 20261201_faculty_campus
+  const ins = { id: [] as string[], uni: [] as string[], slug: [] as string[], code: [] as (string | null)[], name: [] as string[], program: [] as string[], major: [] as (string | null)[], detail: [] as (string | null)[], field: [] as string[], campus: [] as (string | null)[] }
   for (const t of newTargets) {
     const r = latest(t)
     const base = makeFacultySlug(r.universityName, r.facultyName, r.programName, r.majorName, r.detail) + (t.track ? `|track:${t.track}` : "")
@@ -273,16 +342,22 @@ async function run(c: Pg) {
     t.id = newId()
     ins.id.push(t.id); ins.uni.push(r.universityId); ins.slug.push(slug); ins.code.push(r.programCode || null)
     ins.name.push(r.facultyName || r.programName); ins.program.push(r.programName); ins.major.push(r.majorName || null)
-    ins.detail.push(r.detail || null); ins.field.push(detectField(r.facultyName, r.programName))
+    ins.detail.push(r.detail || null); ins.field.push(detectField(r.facultyName, r.programName)); ins.campus.push(r.campus || null)
   }
-  await c.query(`INSERT INTO "Faculty" (id, "universityId", slug, "programCode", name, program, "majorName", detail, field, "updatedAt")
-    SELECT id, u, s, pc, n, p, m, d, f::"FacultyField", now()
-    FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[], $7::text[], $8::text[], $9::text[]) AS x(id, u, s, pc, n, p, m, d, f)`,
-    [ins.id, ins.uni, ins.slug, ins.code, ins.name, ins.program, ins.major, ins.detail, ins.field])
+  await c.query(`INSERT INTO "Faculty" (id, "universityId", slug, "programCode", name, program, "majorName", detail, field, campus, "updatedAt")
+    SELECT id, u, s, pc, n, p, m, d, f::"FacultyField", cp, now()
+    FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[], $7::text[], $8::text[], $9::text[], $10::text[]) AS x(id, u, s, pc, n, p, m, d, f, cp)`,
+    [ins.id, ins.uni, ins.slug, ins.code, ins.name, ins.program, ins.major, ins.detail, ins.field, ins.campus])
+  const cu = await c.query(`UPDATE "Faculty" f SET campus = x.cp, "updatedAt" = now() FROM unnest($1::text[], $2::text[]) AS x(id, cp) WHERE f.id = x.id`,
+    [campusUpdates.map((t) => t.id!), campusUpdates.map((t) => latestRow(t).campus || null)])
+  console.log(`Campus set on existing Faculty: ${cu.rowCount}`)
   console.log(`Inserted Faculty: ${ins.id.length}`)
 
   // 3. Kept rows that now represent a non-default track: label them with that track's detail.
-  const relabel = [...targets.values()].filter((t) => t.track && usedIds.has(t.id!))
+  // Every row of a split program carries its track's latest detail, so its
+  // signature (trackKey of detail) is stable on the next run.
+  const relabel = [...targets.values()].filter((t) => (t.track || detailSplit.has(t.lineage)) && usedIds.has(t.id!)
+    && (facById.get(t.id!)?.detail ?? null) !== (latest(t).detail || null))
   for (const t of relabel) await c.query(`UPDATE "Faculty" SET detail = $2, "updatedAt" = now() WHERE id = $1`, [t.id, latest(t).detail || null])
   console.log(`Relabelled kept Faculty with their track: ${relabel.length}`)
 
@@ -342,6 +417,7 @@ async function run(c: Pg) {
   if (v.scores !== v.expectedScores || v.dupSlugs || v.gpaxRows || v.minGtMax || v.orphanPredictions) {
     throw new Error("Verification failed — rolling back")
   }
+  return summary
 }
 
 main().catch((e) => { console.error(e); process.exit(1) })

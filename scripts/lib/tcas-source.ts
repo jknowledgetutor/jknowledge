@@ -21,6 +21,7 @@ import { normalizeDetail } from "../../src/lib/normalize-faculty"
 
 export interface NormalizedRow {
   universityName: string
+  campus:         string  // วิทยาเขต
   facultyName:    string
   programName:    string
   majorName:      string  // "" if none
@@ -118,6 +119,7 @@ export function normalize64(rows: CsvRow[]): NormalizedRow[] {
     .filter(r => str(r["รูปแบบ"]) === "Admission1")
     .map(r => ({
       universityName: str(r["สถาบัน"]),
+      campus:         str(r["วิทยาเขต"]),
       facultyName:    str(r["คณะ"]),
       programName:    str(r["หลักสูตร"]),
       majorName:      str(r["แขนง/วิชาเอก"]),
@@ -139,6 +141,7 @@ export function normalize65(rows: CsvRow[]): NormalizedRow[] {
     const max2 = num(r["คะแนนสูงสุด หลังประมวลผลรอบ 2"])
     return {
       universityName: str(r["university_name"]),
+      campus:         str(r["campus_name_th"]),
       facultyName:    str(r["program_lookup_programs.faculty_name_th"]),
       programName:    str(r["program_name_th"]),
       majorName:      str(r["major_name_th"]),
@@ -156,6 +159,7 @@ export function normalize65(rows: CsvRow[]): NormalizedRow[] {
 export function normalize66(rows: CsvRow[]): NormalizedRow[] {
   return rows.map(r => ({
     universityName: str(r["สถาบัน"]),
+    campus:         str(r["วิทยาเขต"]),
     facultyName:    str(r["คณะ/สำนักวิชา"]),
     programName:    str(r["ชื่อหลักสูตร"]),
     majorName:      str(r["สาขาวิชา/วิชาเอก"]),
@@ -177,6 +181,7 @@ export function normalize67(rows: CsvRow[]): NormalizedRow[] {
     const max2 = num(r["คะแนนสูงสุด หลังประมวลผลรอบ 2"])
     return {
       universityName: str(r["สถาบัน"]),
+      campus:         str(r["วิทยาเขต"]),
       facultyName:    str(r["คณะ"]),
       programName:    str(r["หลักสูตร"]),
       majorName:      str(r["สาขา/วิชาเอก"]),
@@ -201,6 +206,7 @@ export function normalize69(rows: CsvRow[]): NormalizedRow[] {
     const minDS   = num(r["คะแนนต่ำสุด DS"])
     return {
       universityName: str(r["สถาบัน"]),
+      campus:         str(r["วิทยาเขต"]),
       facultyName:    str(r["คณะ"]),
       programName:    str(r["หลักสูตร"]),
       majorName:      str(r["สาขา/วิชาเอก"]),
@@ -224,6 +230,7 @@ export function normalize68(rows: CsvRow[]): NormalizedRow[] {
     const min2 = num(r["คะแนนต่ำสุด ประมวลผลครั้งที่ 2"])
     return {
       universityName: str(r["สถาบัน"]),
+      campus:         str(r["วิทยาเขต"]),
       facultyName:    str(r["คณะ"]),
       programName:    str(r["หลักสูตร"]),
       majorName:      str(r["สาขา/วิชาเอก"]),
