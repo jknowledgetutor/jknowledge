@@ -10,16 +10,9 @@ import { fetchFacultiesAction } from "@/server/actions"
 import { getRegion, REGION_ORDER, type ThaiRegion } from "@/lib/thai-regions"
 import { expandThaiSynonyms } from "@/lib/thai-synonyms"
 import { cn } from "@/lib/utils"
-import type { University } from "@/types/tcas"
+import type { University, FacultyOption } from "@/types/tcas"
 import { X, Hash } from "lucide-react"
 
-interface FacultyOption {
-  id:        string
-  name:      string
-  program:   string
-  majorName?: string
-  detail?:   string
-}
 
 interface CompareSlotPickerProps {
   index:               number
@@ -46,7 +39,7 @@ const universityRegion  = (u: University): ThaiRegion => getRegion(u.location)
 // Tertiary = program + detail joined; majorName is rendered on its own row
 // (see renderItem below) so the disambiguator never gets truncated.
 function facultyTertiary(f: FacultyOption) {
-  return [f.program, f.detail]
+  return [f.program, f.detail, f.campus]
     .map((p) => p?.trim())
     .filter(Boolean)
     .join(" · ")

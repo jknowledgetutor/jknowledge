@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest"
 import {
   normalizeProgram,
+  campusLabel,
   trackKey,
   joinLabel,
   displayProgram,
@@ -211,5 +212,17 @@ describe("trackKey", () => {
       .toBe(trackKey("รอบที่ 3 Admission รูปแบบใช้ผลคะแนนสอบ A-Level"))
     expect(trackKey("การคัดเลือกผ่านระบบกลาง Admissions (สำหรับวุฒิอาชีวศึกษา)")).toBe("สำหรับวุฒิอาชีวศึกษา")
     expect(trackKey("Admission รูปแบบใช้ผลคะแนนสอบ TGAT/TPAT")).not.toBe(trackKey("Admission รูปแบบใช้ผลคะแนนสอบ A-Level"))
+  })
+})
+
+describe("campusLabel", () => {
+  it("hides main-campus values", () => {
+    for (const c of ["วิทยาเขตหลัก", "หลัก", "", null, undefined]) expect(campusLabel(c)).toBe("")
+  })
+  it("keeps values that already name the place, prefixes bare place names", () => {
+    expect(campusLabel("วิทยาเขตเชียงใหม่")).toBe("วิทยาเขตเชียงใหม่")
+    expect(campusLabel("ศูนย์รังสิต")).toBe("ศูนย์รังสิต")
+    expect(campusLabel("วิทยาลัยพยาบาลบรมราชชนนี กรุงเทพ")).toBe("วิทยาลัยพยาบาลบรมราชชนนี กรุงเทพ")
+    expect(campusLabel("สนามจันทร์")).toBe("วิทยาเขตสนามจันทร์")
   })
 })

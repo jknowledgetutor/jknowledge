@@ -1,6 +1,6 @@
 import { unstable_cache } from "next/cache"
 import { prisma } from "@/lib/prisma"
-import { displayProgram, looseFacultyKey, normalizeDetail, normalizeMajor } from "@/lib/normalize-faculty"
+import { campusLabel, displayProgram, looseFacultyKey, normalizeDetail, normalizeMajor } from "@/lib/normalize-faculty"
 import {
   getCanonicalMajorKey,
   majorSlugFromFaculty,
@@ -42,11 +42,13 @@ function deduplicateFacultyRows<T extends {
   program: string
   majorName: string | null
   detail: string | null
+  campus: string | null
   _count: { scores: number }
 }>(rows: T[], uniName: string): T[] {
   const seen = new Map<string, T>()
   for (const f of rows) {
-    const key = looseFacultyKey(f, uniName)
+    // Campus is part of identity: วพบ. lists the same program at 30 colleges.
+    const key = `${looseFacultyKey(f, uniName)}|${f.campus ?? ""}`
     const existing = seen.get(key)
     if (!existing || f._count.scores > existing._count.scores) {
       seen.set(key, f)
@@ -77,9 +79,10 @@ function distinctPrograms<T extends {
   program: string
   majorName: string | null
   detail: string | null
+  campus: string | null
 }>(rows: T[]): Map<T, string> {
   const label = (f: T, program: string) =>
-    [f.name, program, normalizeMajor(f.majorName), normalizeDetail(f.detail, f.name)].join("|")
+    [f.name, program, normalizeMajor(f.majorName), normalizeDetail(f.detail, f.name), f.campus ?? ""].join("|")
   const counts = new Map<string, number>()
   for (const f of rows) {
     const k = label(f, displayProgram(f.program))
@@ -89,6 +92,12 @@ function distinctPrograms<T extends {
     const shown = displayProgram(f.program)
     return [f, counts.get(label(f, shown))! > 1 ? f.program.replace(/\s+/g, " ").trim() : shown]
   }))
+}
+
+/** Campus labels for a list — only when the university spans 2+ campuses. */
+function campusesIfMany<T extends { campus: string | null }>(rows: T[]): Map<T, string | undefined> {
+  const many = new Set(rows.map((f) => f.campus ?? "")).size > 1
+  return new Map(rows.map((f) => [f, many ? campusLabel(f.campus) || undefined : undefined]))
 }
 
 // ── Universities ──────────────────────────────────────────────────────────────
@@ -172,6 +181,7 @@ export const getFacultiesByUniSlug = unstable_cache(
     const uniName = rows[0]?.university.name ?? ""
     const list = sortFacultyRows(deduplicateFacultyRows(rows, uniName))
     const programs = distinctPrograms(list)
+    const campuses = campusesIfMany(list)
 
     return list.map((f) => {
         const latest = f.scores[0] ?? null
@@ -180,6 +190,7 @@ export const getFacultiesByUniSlug = unstable_cache(
           slug: f.slug,
           name: f.name,
           program: programs.get(f)!,
+          campus: campuses.get(f),
           majorName: normalizeMajor(f.majorName) || undefined,
           detail: normalizeDetail(f.detail, f.name) || undefined,
           field: f.field as unknown as FacultyField,
@@ -212,12 +223,14 @@ export const getFacultiesByUniversityId = unstable_cache(
     const uniName = rows[0]?.university.name ?? ""
     const list = sortFacultyRows(deduplicateFacultyRows(rows, uniName))
     const programs = distinctPrograms(list)
+    const campuses = campusesIfMany(list)
 
     return list.map((f) => ({
         id: f.id,
         universityId: f.universityId,
         name: f.name,
         program: programs.get(f)!,
+        campus: campuses.get(f),
         majorName: normalizeMajor(f.majorName) || undefined,
         detail: normalizeDetail(f.detail, f.name) || undefined,
         field: f.field as unknown as FacultyField,
@@ -254,6 +267,7 @@ export interface CompareSlotData {
   program:      string
   majorName?:   string
   detail?:      string
+  campus?:      string
   universityId: string
   requirement:  RequirementData | null
 }
@@ -271,6 +285,7 @@ export async function getCompareSlots(facultyIds: string[]): Promise<CompareSlot
       program:      true,
       majorName:    true,
       detail:       true,
+      campus:       true,
       requirement:  { select: { year: true, weights: true, estMinScore: true } },
     },
   })
@@ -288,6 +303,7 @@ export async function getCompareSlots(facultyIds: string[]): Promise<CompareSlot
       program:      displayProgram(r.program),
       majorName:    normalizeMajor(r.majorName) || undefined,
       detail:       normalizeDetail(r.detail, r.name) || undefined,
+      campus:       campusLabel(r.campus) || undefined,
       requirement:  r.requirement
         ? {
             year:        r.requirement.year,
@@ -323,6 +339,7 @@ async function _getFacultyWithScores(facultyId: string): Promise<FacultyWithScor
     majorName: normalizeMajor(f.majorName) || undefined,
     detail: normalizeDetail(f.detail, f.name) || undefined,
     field: f.field as unknown as FacultyField,
+    campus: campusLabel(f.campus) || undefined,
     majorSlug: majorSlugFromFaculty(f),
     university: {
       id: f.university.id,
@@ -348,7 +365,7 @@ export async function getFacultyWithScores(
   // Per-id keyParts — guards against the "shared cache key returns stale null" bug.
   return unstable_cache(
     () => _getFacultyWithScores(facultyId),
-    ["faculty-with-scores-v2", facultyId], // v2: added majorSlug (old entries lack it)
+    ["faculty-with-scores-v3", facultyId], // v3: added campus (v2: majorSlug)
     { revalidate: 1800, tags: ["faculties", "tcas-scores"] }
   )()
 }

@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { facultySlug: facultyId } = await params
   const f = await getFacultyWithScores(facultyId)
   if (!f) return {}
-  const title = joinLabel([f.name, f.program, f.majorName])
+  const title = joinLabel([f.name, f.program, f.majorName, f.campus])
   return {
     title: `${title} — ${f.university.shortName} | Jknowledge`,
     description: `คะแนนตัดสิทธิ์ TCAS ย้อนหลัง ${title} ${f.university.name} พร้อมกราฟแนวโน้ม`,
@@ -62,7 +62,7 @@ export default async function FacultyScorePage({ params }: Props) {
     ? comparison.entries.filter((e) => e.facultyId !== faculty.id)
     : []
 
-  const displayName = joinLabel([faculty.name, faculty.program, faculty.majorName, faculty.detail])
+  const displayName = joinLabel([faculty.name, faculty.program, faculty.majorName, faculty.detail, faculty.campus])
 
   const fieldColor = FIELD_COLORS[faculty.field] ?? FIELD_COLORS.other
   const fieldLabel = FIELD_LABELS[faculty.field] ?? "อื่นๆ"

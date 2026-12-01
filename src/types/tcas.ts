@@ -32,8 +32,12 @@ export interface Faculty {
   program: string    // ชื่อหลักสูตร
   majorName?: string // แขนง / วิชาเอก (ถ้ามี)
   detail?: string    // รายละเอียด/โครงการ (ถ้ามี)
+  campus?: string    // วิทยาเขต (campusLabel — "" / undefined = วิทยาเขตหลัก)
   field: FacultyField
 }
+
+/** Option shown in faculty pickers (analyze + compare) */
+export type FacultyOption = Pick<Faculty, "id" | "name" | "program" | "majorName" | "detail" | "campus">
 
 /** Faculty summary สำหรับ list ใน /scores/[uni] */
 export interface FacultyPreview {
@@ -41,6 +45,7 @@ export interface FacultyPreview {
   slug: string
   name: string
   program: string
+  campus?: string
   majorName?: string
   detail?: string
   field: FacultyField

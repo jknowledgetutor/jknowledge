@@ -30,19 +30,12 @@ import {
   clearCompareState,
 } from "@/features/compare/lib/storage"
 import { COMPARE_MIN_SLOTS, COMPARE_MAX_SLOTS } from "@/types/tcas"
-import type { University, AdmissionResult, RequirementData } from "@/types/tcas"
+import type { University, AdmissionResult, RequirementData, FacultyOption } from "@/types/tcas"
 import { Plus, AlertTriangle, GitCompareArrows } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
-interface FacultyOption {
-  id:        string
-  name:      string
-  program:   string
-  majorName?: string
-  detail?:   string
-}
 
 interface SlotState {
   facultyId:    string | null

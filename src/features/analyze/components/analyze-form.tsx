@@ -22,20 +22,13 @@ import {
   trackAnalyzeSubmit,
   trackAnalyzeResult,
 } from "@/lib/analytics"
-import type { University, AdmissionResult, RequirementData } from "@/types/tcas"
+import type { University, AdmissionResult, RequirementData, FacultyOption } from "@/types/tcas"
 import { Check, AlertTriangle, BarChart2 } from "lucide-react"
 import { getRegion, REGION_ORDER, type ThaiRegion } from "@/lib/thai-regions"
 import { expandThaiSynonyms } from "@/lib/thai-synonyms"
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
-interface FacultyOption {
-  id:        string
-  name:      string
-  program:   string
-  majorName?: string
-  detail?:   string
-}
 
 interface AnalyzeFormProps {
   universities: University[]
@@ -221,6 +214,7 @@ function buildFacultyTertiary(f: FacultyOption): string {
   return [
     programLabel(f.program),
     projectLabel(f.detail, f.name),
+    f.campus,
   ].filter(Boolean).join(" · ")
 }
 

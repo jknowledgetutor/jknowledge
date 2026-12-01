@@ -126,6 +126,21 @@ export function joinLabel(parts: (string | null | undefined)[]): string {
   return out.join(" · ")
 }
 
+// ── campusLabel ──────────────────────────────────────────────────────────────
+
+const MAIN_CAMPUS = new Set(["", "วิทยาเขตหลัก", "หลัก"])
+
+/**
+ * Human label for the ทปอ. "วิทยาเขต" value. Main-campus values → "" (no noise);
+ * values that already name the place ("ศูนย์รังสิต", "วิทยาลัยพยาบาล…") stay;
+ * bare place names get "วิทยาเขต" ("สนามจันทร์" → "วิทยาเขตสนามจันทร์").
+ */
+export function campusLabel(campus: string | null | undefined): string {
+  const c = (campus ?? "").replace(/\s+/g, " ").trim()
+  if (MAIN_CAMPUS.has(c)) return ""
+  return /^(วิทยาเขต|ศูนย์|วิทยาลัย|สถาบัน|โรงเรียน|campus)/iu.test(c) ? c : `วิทยาเขต${c}`
+}
+
 // ── trackKey ─────────────────────────────────────────────────────────────────
 
 /** Admission boilerplate that carries no track meaning. "โครงการ" goes first so

@@ -198,7 +198,7 @@ function FacultyRow({
   faculty: FacultyPreview
   universitySlug: string
 }) {
-  const displayName = joinLabel([f.name, f.program, f.majorName, f.detail])
+  const displayName = joinLabel([f.name, f.program, f.majorName, f.detail, f.campus])
 
   const fieldColor = FIELD_COLORS[f.field] ?? FIELD_COLORS.other
   const fieldLabel = FIELD_LABELS[f.field] ?? "อื่นๆ"
