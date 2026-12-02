@@ -136,6 +136,12 @@ export function MBTIResultCard({ result, onRestart, resultId }: MBTIResultCardPr
               </span>
             ))}
           </div>
+          {result.undecided && result.undecided.length > 0 && (
+            <p className="mx-auto mt-2 max-w-xs text-[11px] leading-snug text-amber-700/80">
+              มิติ {result.undecided.map((d) => `${d[0]}/${d[1]}`).join(", ")} ตอบเป็นกลางทุกข้อ
+              ตัวอักษรนั้นจึงยังสรุปไม่ได้ — ลองทำใหม่แล้วเลือกข้างที่ตรงกับตัวเองมากกว่า
+            </p>
+          )}
           {hasEdge && (
             <p className="mx-auto mt-2 max-w-xs text-[11px] leading-snug text-amber-700/80">
               บางมิติคะแนนใกล้ครึ่ง — แปลว่ามีลักษณะของทั้งสองด้านปะปนกัน ไม่ใช่ผลที่ผิด
@@ -308,7 +314,9 @@ export function MBTIResultCard({ result, onRestart, resultId }: MBTIResultCardPr
               title: `ฉันเป็น ${result.type} — ${profile.nickname}`,
               text:  `${profile.tagline}\nมาทำแบบทดสอบ MBTI กันที่ Jknowledge!`,
               url:   shareUrl,
-            }).catch(() => {
+            }).catch((err: unknown) => {
+              // The user closed the share sheet — not a failure, don't copy.
+              if (err instanceof DOMException && err.name === "AbortError") return
               navigator.clipboard?.writeText(shareUrl)
               toast("คัดลอกลิงก์แล้ว")
             })

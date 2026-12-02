@@ -99,4 +99,6 @@ export interface MBTIResult {
     T: number; F: number
     J: number; P: number
   }
+  /** Dimensions where every answer was neutral — the letter is not a real preference */
+  undecided?: MBTIDimension[]
 }

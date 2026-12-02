@@ -1,6 +1,7 @@
 import Link from "next/link"
 import type { Metadata } from "next"
 import { getUserList } from "@/server/admin-users"
+import { formatThaiDate } from "@/lib/thai-date"
 
 export const dynamic = "force-dynamic"
 
@@ -9,7 +10,6 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 }
 
-const dateFormatter = new Intl.DateTimeFormat("th-TH", { day: "numeric", month: "short", year: "numeric" })
 
 type SearchParams = Promise<{ page?: string; q?: string }>
 
@@ -78,7 +78,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
                 <tr key={u.id} className="border-b border-gray-50 last:border-0">
                   <td className="max-w-[220px] truncate px-4 py-3 text-gray-700">{u.email ?? "—"}</td>
                   <td className="max-w-[160px] truncate px-4 py-3 text-gray-700">{u.name ?? "—"}</td>
-                  <td className="px-4 py-3 text-gray-500">{dateFormatter.format(u.createdAt)}</td>
+                  <td className="px-4 py-3 text-gray-500">{formatThaiDate(u.createdAt)}</td>
                   <td className="px-4 py-3 text-right tabular-nums font-medium text-gray-900">
                     {u.predictionCount}
                   </td>

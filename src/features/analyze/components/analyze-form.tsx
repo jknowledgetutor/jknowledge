@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useTransition, useMemo, useEffect, useCallback } from "react"
+import { useState, useTransition, useMemo, useEffect, useCallback, useRef } from "react"
 import { useAuth } from "@/features/auth/components/auth-provider"
 import { useToast } from "@/components/ui/toaster"
 import { Button } from "@/components/ui/button"
@@ -345,7 +345,12 @@ export function AnalyzeForm({ universities, filterYear }: AnalyzeFormProps) {
 
   // ── Handlers ─────────────────────────────────────────────────────
 
+  // Latest selection — a slow response for an earlier pick must not overwrite it.
+  const latestUniversity = useRef("")
+  const latestFaculty = useRef("")
+
   function handleUniversityChange(value: string) {
+    latestUniversity.current = value
     setUniversityId(value)
     setFacultyId("")
     setFaculties([])
@@ -363,11 +368,12 @@ export function AnalyzeForm({ universities, filterYear }: AnalyzeFormProps) {
     setRecentIds(readRecentIds())
     startFetchFaculties(async () => {
       const data = await fetchFacultiesAction(value, filterYear)
-      setFaculties(data)
+      if (latestUniversity.current === value) setFaculties(data)
     })
   }
 
   async function handleFacultyChange(value: string) {
+    latestFaculty.current = value
     setFacultyId(value)
     setRequirement(null)
     setSubjectScores({})
@@ -380,9 +386,9 @@ export function AnalyzeForm({ universities, filterYear }: AnalyzeFormProps) {
     setIsLoadingRequirement(true)
     try {
       const data = await getFacultyRequirementAction(value)
-      setRequirement(data)
+      if (latestFaculty.current === value) setRequirement(data)
     } finally {
-      setIsLoadingRequirement(false)
+      if (latestFaculty.current === value) setIsLoadingRequirement(false)
     }
   }
 
@@ -398,7 +404,8 @@ export function AnalyzeForm({ universities, filterYear }: AnalyzeFormProps) {
 
     let score: number
 
-    if (requirement && calculatedScore !== null) {
+    // Same condition the UI uses to show subject inputs vs. the total-score box
+    if (hasWeights && calculatedScore !== null) {
       if (calculatedScore <= 0) {
         setError("กรุณากรอกคะแนนอย่างน้อย 1 วิชา")
         return
@@ -463,8 +470,9 @@ export function AnalyzeForm({ universities, filterYear }: AnalyzeFormProps) {
 
   // ── Reset (keep university, clear faculty + result) ──────────────
   function handleReset() {
+    latestFaculty.current = ""
     setFacultyId("")
-    setFaculties([])
+    // keep `faculties` — the university is still selected, so its list stays valid
     setRequirement(null)
     setSubjectScores({})
     setFallbackScore("")
@@ -474,6 +482,8 @@ export function AnalyzeForm({ universities, filterYear }: AnalyzeFormProps) {
 
   // ── Clear everything including saved state ───────────────────────
   function handleClearAll() {
+    latestUniversity.current = ""
+    latestFaculty.current = ""
     setUniversityId("")
     setUniversityName("")
     setFacultyId("")

@@ -194,11 +194,15 @@ export function isNeutralSpamming(answers: MBTIAnswer[]): boolean {
  */
 export function computeMBTIResult(answers: MBTIAnswer[]): MBTIResult {
   const scores = { E: 0, I: 0, S: 0, N: 0, T: 0, F: 0, J: 0, P: 0 }
+  // Sign of the most recent non-neutral answer per dimension — breaks exact ties
+  // with a choice the user actually made instead of always defaulting to E/S/T/J.
+  const lastLean: Partial<Record<MBTIDimension, 1 | -1>> = {}
 
   for (const a of answers) {
     const direction = a.isReverse ? -1 : 1
     const net = LIKERT_NET[a.likert] * direction * (a.weight ?? 1.0)
     if (net === 0) continue   // neutral — no effect
+    lastLean[a.dimension] = net > 0 ? 1 : -1
 
     const w = Math.abs(net)
     switch (a.dimension) {
@@ -209,14 +213,22 @@ export function computeMBTIResult(answers: MBTIAnswer[]): MBTIResult {
     }
   }
 
-  const type: MBTIType = [
-    scores.E >= scores.I ? "E" : "I",
-    scores.S >= scores.N ? "S" : "N",
-    scores.T >= scores.F ? "T" : "F",
-    scores.J >= scores.P ? "J" : "P",
+  const undecided: MBTIDimension[] = []
+  const pick = (dim: MBTIDimension, a: number, b: number, poleA: string, poleB: string) => {
+    if (a !== b) return a > b ? poleA : poleB
+    const lean = lastLean[dim]
+    if (lean) return lean > 0 ? poleA : poleB
+    undecided.push(dim)   // all neutral — no basis to choose
+    return poleA
+  }
+  const type = [
+    pick("EI", scores.E, scores.I, "E", "I"),
+    pick("SN", scores.S, scores.N, "S", "N"),
+    pick("TF", scores.T, scores.F, "T", "F"),
+    pick("JP", scores.J, scores.P, "J", "P"),
   ].join("") as MBTIType
 
-  return { type, scores }
+  return undecided.length ? { type, scores, undecided } : { type, scores }
 }
 
 /**
@@ -347,7 +359,7 @@ export const SESSION_TOTAL = (SESSION_PER_DIM.std + SESSION_PER_DIM.rev) * DIM_O
  *     four EI questions in a row.
  *   • Returns the original objects unmodified.
  *
- * `seed` should be a stable identifier for the user — Clerk userId for
+ * `seed` should be a stable identifier for the user — Supabase user id for
  * signed-in users, a long-lived localStorage uuid for guests. Same seed →
  * identical question set & ordering.
  */

@@ -16,7 +16,13 @@ export async function GET(request: NextRequest) {
     const supabase = await createClient()
     const { data, error } = await supabase.auth.exchangeCodeForSession(code)
     if (!error && data.user) {
-      await ensureUser(data.user)
+      try {
+        await ensureUser(data.user)
+      } catch (e) {
+        // The session is already set — don't show a 500 for a profile-row
+        // hiccup. The analyze/MBTI actions upsert the row again on first use.
+        console.error("[auth/callback] ensureUser failed", e)
+      }
       const target = new URL(next, origin)
       target.searchParams.set("auth_event", "signed_in")
       return NextResponse.redirect(target)

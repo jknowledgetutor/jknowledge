@@ -7,6 +7,7 @@ import { deletePredictionAction } from "@/server/actions"
 import { useToast } from "@/components/ui/toaster"
 import { cn } from "@/lib/utils"
 import type { PredictionHistoryItem } from "@/server/queries"
+import { formatThaiDateTime } from "@/lib/thai-date"
 
 type SortKey = "recent" | "high" | "low" | "score"
 
@@ -23,15 +24,7 @@ const SORT_LABEL: Record<SortKey, string> = {
   score:  "คะแนนสูงสุด",
 }
 
-function formatDate(date: Date) {
-  return new Intl.DateTimeFormat("th-TH", {
-    day:    "numeric",
-    month:  "short",
-    year:   "numeric",
-    hour:   "2-digit",
-    minute: "2-digit",
-  }).format(date)
-}
+const formatDate = (date: Date) => formatThaiDateTime(new Date(date))
 
 export function DashboardList({ items }: { items: PredictionHistoryItem[] }) {
   const [sort, setSort] = useState<SortKey>("recent")

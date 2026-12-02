@@ -119,7 +119,7 @@ export function ResultCard({ result, onReset }: ResultCardProps) {
           <span>
             จำนวนที่นั่งปีล่าสุด:{" "}
             <strong className="text-gray-700">
-              {faculty.scores.sort((a, b) => b.year - a.year)[0]?.seats ?? "–"} ที่นั่ง
+              {result.latestSeats ?? "–"} ที่นั่ง
             </strong>
           </span>
         </div>

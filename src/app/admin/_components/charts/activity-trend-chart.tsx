@@ -11,11 +11,11 @@ import {
   ResponsiveContainer,
 } from "recharts"
 import type { ActivityPoint } from "@/server/admin-charts"
+import { formatThaiDayMonth, thaiDayStart } from "@/lib/thai-date"
 
-const dayFormatter = new Intl.DateTimeFormat("th-TH", { day: "numeric", month: "short" })
 
 function formatDay(iso: string): string {
-  return dayFormatter.format(new Date(`${iso}T00:00:00Z`))
+  return formatThaiDayMonth(thaiDayStart(iso))
 }
 
 type TooltipPayload = { color: string; name: string; value: number }

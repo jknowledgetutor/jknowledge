@@ -34,7 +34,8 @@ export function EditNameForm({
       if (authError) throw authError
 
       // Mirror into the Prisma User row so dashboard greeting stays in sync
-      await updateProfileNameAction(fullName)
+      const { ok } = await updateProfileNameAction(fullName)
+      if (!ok) throw new Error("profile name not saved")
 
       setEditing(false)
       setSaved(true)
