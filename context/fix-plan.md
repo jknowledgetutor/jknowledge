@@ -72,7 +72,7 @@
 - [x] **0.4 Validate input ของ server actions**
   - `analyzeAction`, `savePendingHistoryAction` (`src/server/actions.ts:22,157`): คะแนน 0–100, `Number.isFinite`
   - `saveQuizResult`: เช็ค `mbtiType` ∈ 16 types, จำกัดขนาด `answers`/`scores`, `durationMs` เป็นตัวเลขบวก
-- [ ] **0.5 Rate limit endpoint สาธารณะ**
+- [x] **0.5 Rate limit endpoint สาธารณะ**
   - `saveQuizResult`, `/api/qr/ebook` — เริ่มจาก in-memory/IP แบบง่าย หรือ Upstash ถ้ารันหลาย instance บน Vercel
   - `/api/qr/ebook`: เทียบ secret ด้วย `crypto.timingSafeEqual`
 - [x] **0.6 `.env.example` ไม่ถูก track** — เพิ่ม `!.env.example` ใน `.gitignore`, ลบ `CLERK_SECRET_KEY` ออกจาก template
@@ -222,7 +222,7 @@ Phase 6 ทำทีละหน้าตอนปรับ UI
 
 ### ความปลอดภัย / PDPA
 - [x] **R6 สิทธิ์ e-book เป็น cookie ค่าคงที่ `ebook_access=1`** — ตั้งเองได้; download redirect ไป Blob URL ถาวรที่แชร์ต่อได้ → cookie ลงลายเซ็น HMAC หรือเก็บสิทธิ์ที่ User, signed URL อายุสั้น
-- [ ] **R7 รูปตัวอย่าง TCAS Folio 22 หน้าเปิดได้โดยไม่ login** — `public/tcas-folio/pages/*.webp`; ตัดสินใจว่าให้สาธารณะได้ หรือเสิร์ฟผ่าน route ที่เช็คสิทธิ์
+- [x] **R7 รูปตัวอย่าง TCAS Folio 22 หน้าเปิดได้โดยไม่ login** — `public/tcas-folio/pages/*.webp`; ตัดสินใจว่าให้สาธารณะได้ หรือเสิร์ฟผ่าน route ที่เช็คสิทธิ์
 - [x] **R8 ถอนความยินยอมคุกกี้ไม่ได้** — `cookie-consent.tsx` ไม่มีปุ่มเปิดตั้งค่าอีก; ถอนแล้ว gtag/fbq ยังส่งจนรีโหลด → ลิงก์ "ตั้งค่าคุกกี้" ใน footer + consent update + reload
 
 ### Performance
@@ -234,4 +234,4 @@ Phase 6 ทำทีละหน้าตอนปรับ UI
 - [x] **R12 upsert หา userId ซ้ำ 5 ที่** (`actions.ts`, `save-result.ts`) → `getOrCreateUserId()` ใน ensure-user.ts
 - [x] **R13 ดึงชื่อ/รูปจาก user_metadata 4 แบบ** (ensure-user, dashboard, profile, profile-avatar-link) → `getUserDisplay(user)`
 - [x] **R14 โค้ดตาย/ล้าสมัย** — `getProfileStats`, `getLatestMBTIForUser` ไม่มีคนเรียก; comment อ้าง Clerk/password flow; `AvatarUpload` ไม่ต้อง "use client"; `deletePredictionAction` 3 query → `deleteMany({ where: { id, userId } })`
-
+- [ ] **R6b PDF ใน private Vercel Blob** — code พร้อม (signed URL 5 นาที); รอสร้าง private store + อัปโหลด + ตั้ง env แล้วลบไฟล์ public เดิม + ลบ fallback

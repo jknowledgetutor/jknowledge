@@ -764,3 +764,20 @@ COTMES reassign programCode ให้มหาวิทยาลัยสมา�
 - ยังเหลือ 271 กลุ่มข้อความเหมือนกันทุก field แต่คนละรหัส — สาเหตุ: รหัสหลักสูตรเปลี่ยนข้ามปี (เช่น มก. …3101A ปี 2565 → …3102A ปี 2566+) ทำให้หลักสูตรเดียวแตกเป็นหลายแถว
 - Cache: ต้องกด Revalidate (faculties) ใน admin อีกรอบ
 - เว็บจริงที่รัน main ไม่ได้ใช้ campus → ไม่กระทบ; Preview/production ของ branch นี้ต้องมีคอลัมน์แล้ว (มีแล้ว)
+
+---
+
+## 2026-12-02 — ตาราง RateLimit (migration ลง production แล้ว)
+
+### สิ่งที่ทำ
+- ผู้ใช้เลือก rate limit แบบตารางใน Supabase (แทน Upstash)
+- migration `20261202_rate_limit` (เขียนเอง — ประวัติ migration ไม่ตรงกับ DB จริง ใช้ `migrate dev` ไม่ได้) → `npx prisma migrate deploy`
+- `src/server/rate-limit.ts`: fixed window ด้วย upsert เดียวแบบ atomic (`INSERT … ON CONFLICT DO UPDATE … RETURNING count`), fail-open ถ้า query ล้ม, ลบแถวที่หมดอายุเกิน 1 วันแบบสุ่ม 1%
+- ทดสอบจริง: QR route 12 ครั้ง → 307 ×10, 429 ×2; ลบแถวทดสอบ (`ebook-qr:::1`) แล้ว — ตารางว่าง
+
+### Schema changes
+- เพิ่ม Model RateLimit: `key` String @id, `count` Int @default(0), `resetAt` DateTime, `@@index([resetAt])`
+
+### หมายเหตุ
+- key = "<bucket>:<ip>" จาก x-forwarded-for (Vercel); เพดาน: mbti-save 20/ชม., mbti-claim 20/ชม., ebook-qr 10/10 นาที, pending-history 30/ชม.
+- ยังไม่จำกัด analyzeAction (อ่านอย่างเดียวเป็นหลัก — ถ้าต้องการให้เพิ่ม bucket ใหม่)
