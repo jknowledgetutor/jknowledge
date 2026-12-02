@@ -11,7 +11,15 @@ import {
 } from "./queries"
 import { buildAdmissionResult } from "@/utils/analyze"
 import { prisma } from "@/lib/prisma"
-import { COMPARE_MAX_SLOTS, type AdmissionResult, type Faculty, type RequirementData } from "@/types/tcas"
+import { COMPARE_MAX_SLOTS, type AdmissionResult, type FacultyOption, type RequirementData } from "@/types/tcas"
+import { getOrCreateUserId } from "@/server/ensure-user"
+
+// ── Input guards — server actions are public endpoints; never trust the client ──
+
+/** A real 0–100 TCAS score (rejects NaN, Infinity, strings). */
+const isScore = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 100
+/** A cuid-like id — bounded so arbitrary strings can't flood cache keys. */
+const isId = (s: unknown): s is string => typeof s === "string" && s.length > 0 && s.length <= 64
 
 // ── Save an analysis result that was done while anonymous (called after sign-up) ─
 
@@ -19,7 +27,7 @@ export async function savePendingHistoryAction(
   facultyId: string,
   userScore: number
 ): Promise<void> {
-  if (!facultyId || isNaN(userScore)) return
+  if (!isId(facultyId) || !isScore(userScore)) return
 
   try {
     const supabaseId = await getAuthUserId()
@@ -30,13 +38,9 @@ export async function savePendingHistoryAction(
     if (!result) return
     const { chance, gap } = result
 
-    const user = await prisma.user.upsert({
-      where:  { supabaseId },
-      update: {},
-      create: { supabaseId },
-    })
+    const userId = await getOrCreateUserId(supabaseId)
     await prisma.predictionHistory.create({
-      data: { userId: user.id, facultyId, userScore, chance, gap },
+      data: { userId, facultyId, userScore, chance, gap },
     })
     revalidatePath("/dashboard")
     revalidatePath("/profile")
@@ -55,6 +59,12 @@ export async function deleteAccountAction(): Promise<{ ok: boolean }> {
   if (!supabaseId) return { ok: false }
 
   try {
+    // Revoke the auth user first: if that fails, nothing is deleted and the
+    // user can retry (the old order wiped their history and kept the account).
+    const { createAdminClient } = await import("@/lib/supabase/admin")
+    const { error } = await createAdminClient().auth.admin.deleteUser(supabaseId)
+    if (error) return { ok: false }
+
     const user = await prisma.user.findUnique({ where: { supabaseId } })
     if (user) {
       // PredictionHistory cascades via FK; MBTIResult.userId has no cascade,
@@ -66,10 +76,6 @@ export async function deleteAccountAction(): Promise<{ ok: boolean }> {
         prisma.user.delete({ where: { id: user.id } }),
       ])
     }
-
-    const { createAdminClient } = await import("@/lib/supabase/admin")
-    const { error } = await createAdminClient().auth.admin.deleteUser(supabaseId)
-    if (error) return { ok: false }
 
     revalidatePath("/dashboard")
     revalidatePath("/profile")
@@ -110,17 +116,11 @@ export async function deletePredictionAction(predictionId: string): Promise<{ ok
   const supabaseId = await getAuthUserId()
   if (!supabaseId) return { ok: false }
 
-  const user = await prisma.user.findUnique({ where: { supabaseId } })
-  if (!user) return { ok: false }
-
-  // Verify ownership before deleting
-  const prediction = await prisma.predictionHistory.findUnique({
-    where:  { id: predictionId },
-    select: { userId: true },
+  // Ownership is part of the WHERE — someone else's id deletes nothing.
+  const { count } = await prisma.predictionHistory.deleteMany({
+    where: { id: predictionId, user: { supabaseId } },
   })
-  if (!prediction || prediction.userId !== user.id) return { ok: false }
-
-  await prisma.predictionHistory.delete({ where: { id: predictionId } })
+  if (count === 0) return { ok: false }
   revalidatePath("/dashboard")
   revalidatePath("/profile")
   return { ok: true }
@@ -131,8 +131,9 @@ export async function deletePredictionAction(predictionId: string): Promise<{ ok
 export async function fetchFacultiesAction(
   universityId: string,
   filterYear?: number
-): Promise<Pick<Faculty, "id" | "name" | "program" | "majorName" | "detail">[]> {
-  if (!universityId) return []
+): Promise<FacultyOption[]> {
+  if (!isId(universityId)) return []
+  if (filterYear !== undefined && !(Number.isInteger(filterYear) && filterYear >= 2500 && filterYear <= 2600)) return []
   return getFacultiesByUniversityId(universityId, filterYear)
 }
 
@@ -141,7 +142,7 @@ export async function fetchFacultiesAction(
 export async function getFacultyRequirementAction(
   facultyId: string
 ): Promise<RequirementData | null> {
-  if (!facultyId) return null
+  if (!isId(facultyId)) return null
   return getFacultyRequirement(facultyId)
 }
 
@@ -151,7 +152,7 @@ export async function analyzeAction(
   facultyId: string,
   userScore: number
 ): Promise<AdmissionResult | null> {
-  if (!facultyId || isNaN(userScore)) return null
+  if (!isId(facultyId) || !isScore(userScore)) return null
 
   const faculty = await getFacultyWithScores(facultyId)
   const result  = faculty && buildAdmissionResult(faculty, userScore)
@@ -162,13 +163,9 @@ export async function analyzeAction(
   try {
     const supabaseId = await getAuthUserId()
     if (supabaseId) {
-      const user = await prisma.user.upsert({
-        where:  { supabaseId },
-        update: {},
-        create: { supabaseId },
-      })
+      const userId = await getOrCreateUserId(supabaseId)
       await prisma.predictionHistory.create({
-        data: { userId: user.id, facultyId, userScore, chance, gap },
+        data: { userId, facultyId, userScore, chance, gap },
       })
       revalidatePath("/dashboard")
       revalidatePath("/profile")
@@ -187,8 +184,9 @@ export async function analyzeAction(
 export async function getCompareSlotsAction(
   facultyIds: string[]
 ): Promise<CompareSlotData[]> {
-  if (!facultyIds.length) return []
-  return getCompareSlots(facultyIds.slice(0, COMPARE_MAX_SLOTS))
+  if (!Array.isArray(facultyIds)) return []
+  const ids = facultyIds.filter(isId).slice(0, COMPARE_MAX_SLOTS)
+  return ids.length ? getCompareSlots(ids) : []
 }
 
 // ── Batch analyze for compare flow ────────────────────────────────────────────
@@ -209,7 +207,7 @@ export async function getMultipleAnalysisAction(
 
   return Promise.all(
     capped.map(async ({ facultyId, userScore }) => {
-      if (!facultyId || isNaN(userScore) || userScore < 0 || userScore > 100) return null
+      if (!isId(facultyId) || !isScore(userScore)) return null
 
       const faculty = await getFacultyWithScores(facultyId)
       return faculty ? buildAdmissionResult(faculty, userScore) : null

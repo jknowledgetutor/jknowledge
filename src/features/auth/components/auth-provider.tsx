@@ -45,7 +45,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     // OAuth returns with a full page load — /auth/callback appends
     // ?auth_event=signed_in so we know to run anonymous-data migration here
-    // (password flows call migrateAnonymousData inline before redirecting).
+    // (sign-in is Google-only, so this is the single entry point).
     const params = new URLSearchParams(window.location.search)
     if (params.get("auth_event") === "signed_in" && !migratedRef.current) {
       migratedRef.current = true
@@ -72,14 +72,14 @@ export function useAuth() {
   return useContext(AuthContext)
 }
 
-/** Renders children only when signed in (drop-in for Clerk <Show when="signed-in">). */
+/** Renders children only when signed in (<Show when="signed-in">). */
 export function SignedIn({ children }: { children: React.ReactNode }) {
   const { isLoaded, isSignedIn } = useAuth()
   if (!isLoaded || !isSignedIn) return null
   return <>{children}</>
 }
 
-/** Renders children only when signed out (drop-in for Clerk <Show when="signed-out">). */
+/** Renders children only when signed out (<Show when="signed-out">). */
 export function SignedOut({ children }: { children: React.ReactNode }) {
   const { isLoaded, isSignedIn } = useAuth()
   if (!isLoaded || isSignedIn) return null

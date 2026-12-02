@@ -4,7 +4,7 @@ import Link from "next/link"
 import { Suspense } from "react"
 import Header from "@/components/layout/header"
 import { getProfilePageData } from "@/server/queries"
-import { AvatarUpload } from "./_components/avatar-upload"
+import { ProfileAvatar } from "./_components/profile-avatar"
 import { EditNameForm }  from "./_components/edit-name-form"
 import { SignOutButton } from "./_components/sign-out-button"
 import { DeleteAccountButton } from "./_components/delete-account-button"
@@ -13,35 +13,25 @@ import {
   BarChart2, Mail, CalendarDays, TrendingUp, Brain, ChevronRight,
 } from "lucide-react"
 import type { Metadata } from "next"
+import { formatThaiDateLong } from "@/lib/thai-date"
+import { getUserDisplay } from "@/features/auth/lib/user-display"
 
 export const metadata: Metadata = {
   title: "โปรไฟล์ — Jknowledge",
 }
 
 function formatThaiDate(date: Date | null) {
-  if (!date) return "—"
-  return new Intl.DateTimeFormat("th-TH", {
-    day: "numeric", month: "long", year: "numeric",
-  }).format(date)
+  return date ? formatThaiDateLong(date) : "—"
 }
 
 export default async function ProfilePage() {
   const user = await getAuthUser()
   if (!user) redirect("/sign-in")
 
-  const meta = user.user_metadata ?? {}
-  const firstName = typeof meta.first_name === "string" ? meta.first_name : ""
-  const lastName  = typeof meta.last_name  === "string" ? meta.last_name  : ""
-  const fullName  =
-    [firstName, lastName].filter(Boolean).join(" ") ||
-    (typeof meta.full_name === "string" && meta.full_name) ||
-    "ผู้ใช้"
+  const display = getUserDisplay(user)
+  const { firstName, lastName, initials, avatarUrl } = display
+  const fullName  = display.fullName || "ผู้ใช้"
   const email     = user.email ?? "—"
-  const initials  = (firstName[0] ?? (fullName[0] ?? "U")).toUpperCase()
-  const avatarUrl =
-    (typeof meta.avatar_url === "string" && meta.avatar_url) ||
-    (typeof meta.picture === "string" && meta.picture) ||
-    null
 
   // Kick off DB work in parallel with rendering; Suspense streams the rest.
   const dataPromise = getProfilePageData(user.id)
@@ -55,7 +45,7 @@ export default async function ProfilePage() {
         {/* ── Avatar + name hero ── */}
         <div className="rounded-2xl border border-gray-200 bg-white p-6">
           <div className="flex items-center gap-5">
-            <AvatarUpload
+            <ProfileAvatar
               initialImageUrl={avatarUrl}
               initials={initials}
               fullName={fullName}

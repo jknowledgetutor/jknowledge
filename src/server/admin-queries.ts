@@ -10,7 +10,7 @@ import {
 // Admin dashboard data. NOT cached — admins want live numbers, and these pages
 // are gated + low-traffic. Each function fans out with Promise.all to keep
 // wall-clock time low. Mirrors the groupBy/aggregate/_count patterns in
-// src/server/queries.ts (e.g. getProfileStats).
+// src/server/queries.ts (e.g. getProfilePageData).
 
 const DAY_MS = 86_400_000
 const daysAgo = (n: number) => new Date(Date.now() - n * DAY_MS)
@@ -75,11 +75,8 @@ export async function getAdminInsights(): Promise<AdminInsights> {
     prisma.mBTIResult.aggregate({ _avg: { durationMs: true } }),
     // MBTIResult has no FK relation to User — distinct signed-in userIds for
     // the conversion-funnel stage count.
-    prisma.mBTIResult.findMany({
-      where: { userId: { not: null } },
-      distinct: ["userId"],
-      select: { userId: true },
-    }),
+    // Count in Postgres instead of loading every signed-in row just to take .length
+    prisma.$queryRaw<{ n: bigint }[]>`SELECT COUNT(DISTINCT "userId") AS n FROM "MBTIResult" WHERE "userId" IS NOT NULL`,
   ])
 
   // Resolve faculty names for the top-analyzed list in one extra roundtrip.
@@ -104,7 +101,7 @@ export async function getAdminInsights(): Promise<AdminInsights> {
       new7: newUsers7,
       new30: newUsers30,
       active: activeUsers,
-      didMbti: mbtiSignedInUsers.length,
+      didMbti: Number(mbtiSignedInUsers[0]?.n ?? 0),
     },
     predictions: {
       total: totalPredictions,

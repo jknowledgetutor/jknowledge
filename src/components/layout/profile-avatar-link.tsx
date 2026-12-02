@@ -3,9 +3,10 @@
 import Link from "next/link"
 import Image from "next/image"
 import { useAuth } from "@/features/auth/components/auth-provider"
+import { getUserDisplay } from "@/features/auth/lib/user-display"
 
 /**
- * Replaces Clerk's <UserButton> — a simple avatar link to /profile.
+ * Avatar link to /profile.
  * Uses the OAuth photo from user_metadata if available, otherwise initials.
  */
 export function ProfileAvatarLink({ size = 36 }: { size?: number }) {
@@ -13,17 +14,7 @@ export function ProfileAvatarLink({ size = 36 }: { size?: number }) {
 
   if (!isLoaded || !user) return null
 
-  const meta = user.user_metadata ?? {}
-  const firstName = typeof meta.first_name === "string" ? meta.first_name : ""
-  const lastName = typeof meta.last_name === "string" ? meta.last_name : ""
-  const fullName =
-    [firstName, lastName].filter(Boolean).join(" ") ||
-    (typeof meta.full_name === "string" ? meta.full_name : "")
-  const initials = (fullName[0] ?? user.email?.[0] ?? "U").toUpperCase()
-  const imageUrl =
-    (typeof meta.avatar_url === "string" && meta.avatar_url) ||
-    (typeof meta.picture === "string" && meta.picture) ||
-    null
+  const { fullName, initials, avatarUrl: imageUrl } = getUserDisplay(user)
 
   return (
     <Link

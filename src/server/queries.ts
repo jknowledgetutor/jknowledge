@@ -546,46 +546,6 @@ export type ProfileStats = {
   joinedAt: Date | null
 }
 
-export async function getProfileStats(supabaseId: string): Promise<ProfileStats> {
-  // Single roundtrip: pull the user, their createdAt, and an aggregate of
-  // their predictions in one parallel batch. Avoids the previous 4-query chain
-  // (findUnique → 2× count → findFirst).
-  const user = await prisma.user.findUnique({
-    where:  { supabaseId },
-    select: { id: true, createdAt: true },
-  })
-  if (!user) return { totalAnalyses: 0, highChanceCount: 0, firstAnalysisAt: null, joinedAt: null }
-
-  // One groupBy gets both total and per-chance counts in a single query.
-  // Parallel with firstAnalysisAt for minimum wall-clock time.
-  const [grouped, first] = await Promise.all([
-    prisma.predictionHistory.groupBy({
-      by:      ["chance"],
-      where:   { userId: user.id },
-      _count:  { _all: true },
-    }),
-    prisma.predictionHistory.findFirst({
-      where:   { userId: user.id },
-      orderBy: { createdAt: "asc" },
-      select:  { createdAt: true },
-    }),
-  ])
-
-  let total = 0
-  let highChance = 0
-  for (const g of grouped) {
-    total += g._count._all
-    if (g.chance === "high") highChance = g._count._all
-  }
-
-  return {
-    totalAnalyses:   total,
-    highChanceCount: highChance,
-    firstAnalysisAt: first?.createdAt ?? null,
-    joinedAt:        user.createdAt,
-  }
-}
-
 // ── Min-scores landing page ───────────────────────────────────────────────────
 
 export type MinScoreEntry = {
@@ -646,29 +606,6 @@ export type LatestMBTI = {
   emoji: string
   color: string
   takenAt: Date
-}
-
-export async function getLatestMBTIForUser(supabaseId: string): Promise<LatestMBTI | null> {
-  const user = await prisma.user.findUnique({
-    where:  { supabaseId },
-    select: { id: true },
-  })
-  if (!user) return null
-
-  const result = await prisma.mBTIResult.findFirst({
-    where:   { userId: user.id },
-    orderBy: { createdAt: "desc" },
-    include: { profile: { select: { nickname: true, emoji: true, color: true } } },
-  })
-  if (!result) return null
-
-  return {
-    type:     result.mbtiType,
-    nickname: result.profile.nickname,
-    emoji:    result.profile.emoji,
-    color:    result.profile.color,
-    takenAt:  result.createdAt,
-  }
 }
 
 // ── Combined profile-page data (one user lookup, parallel sub-queries) ────────

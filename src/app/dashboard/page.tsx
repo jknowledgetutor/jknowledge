@@ -7,6 +7,7 @@ import { DashboardList } from "./_components/dashboard-list"
 import { BarChart2, Clock, TrendingUp, TrendingDown, Sparkles, Brain, ArrowRight, Crosshair } from "lucide-react"
 import { cn } from "@/lib/utils"
 import type { Metadata } from "next"
+import { getUserDisplay } from "@/features/auth/lib/user-display"
 
 export const metadata: Metadata = {
   title: "Dashboard — Jknowledge",
@@ -16,7 +17,7 @@ export default async function DashboardPage() {
   const user = await getAuthUser()
   if (!user) redirect("/sign-in")
 
-  const { dbName, history, latestMBTI, mbtiProfile, mbtiTopFaculties } =
+  const { dbName, history, counts, latestMBTI, mbtiProfile, mbtiTopFaculties } =
     await getDashboardPageData(user.id)
 
   // Cross-reference: faculties this user has analyzed that match their MBTI top list
@@ -27,13 +28,7 @@ export default async function DashboardPage() {
 
   // ensureUser() backfills User.name — fall back to auth user_metadata
   // when that hasn't synced yet.
-  const metaFirst =
-    (typeof user.user_metadata?.first_name === "string" && user.user_metadata.first_name) ||
-    (typeof user.user_metadata?.full_name === "string" && user.user_metadata.full_name.split(" ")[0]) ||
-    ""
-  const firstName = dbName?.split(" ")[0] || metaFirst || "คุณ"
-  const highChance = history.filter((h) => h.chance === "high").length
-  const lowChance  = history.filter((h) => h.chance === "low").length
+  const firstName = dbName?.split(" ")[0] || getUserDisplay(user).givenName || "คุณ"
 
   return (
     <main className="min-h-screen bg-gray-50">
@@ -116,9 +111,9 @@ export default async function DashboardPage() {
         {/* ── Stats row ── */}
         <div className="grid grid-cols-3 gap-3">
           {[
-            { label: "วิเคราะห์แล้ว", value: history.length, icon: BarChart2,   color: "text-green-600" },
-            { label: "โอกาสสูง",     value: highChance,      icon: TrendingUp,   color: "text-green-600" },
-            { label: "ยากขึ้น",      value: lowChance,       icon: TrendingDown, color: "text-slate-500" },
+            { label: "วิเคราะห์แล้ว", value: counts.total, icon: BarChart2,   color: "text-green-600" },
+            { label: "โอกาสสูง",     value: counts.high,  icon: TrendingUp,   color: "text-green-600" },
+            { label: "ยากขึ้น",      value: counts.low,   icon: TrendingDown, color: "text-slate-500" },
           ].map(({ label, value, icon: Icon, color }) => (
             <div key={label} className="rounded-2xl bg-white border border-gray-100 p-4 text-center">
               <Icon className={`h-5 w-5 mx-auto mb-1 ${color}`} />

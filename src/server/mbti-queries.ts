@@ -236,7 +236,7 @@ export async function getMBTIMatchScore(
 // ── User MBTI history ─────────────────────────────────────────────────────────
 
 /**
- * Latest MBTI result for a given user (by Clerk id).
+ * Latest MBTI result for a given user (by Supabase user id).
  * Used to display "your personality" badge on /analyze and dashboard.
  */
 export async function getLatestMBTIResultForUser(
