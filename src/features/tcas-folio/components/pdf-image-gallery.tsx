@@ -3,13 +3,14 @@
 import { useEffect, useRef, useState } from "react"
 import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react"
 import manifest from "@/features/tcas-folio/data/pages-manifest.json"
+import { pageSrc } from "@/features/tcas-folio/data/pages"
 
 const PRELOAD_NEIGHBORS = 1 // preload n-1 and n+1 to make nav feel instant
 
 type Link = { url: string; left: number; top: number; width: number; height: number }
 
 export function PdfImageGallery({ maxWidth = 800 }: { maxWidth?: number }) {
-  const { numPages, width, height, basePath } = manifest
+  const { numPages, width, height } = manifest
   const pageLinks = (manifest as { pageLinks?: Record<string, Link[]> }).pageLinks ?? {}
   const aspectRatio = width && height ? width / height : 1 / 1.414
   const [pageNumber, setPageNumber] = useState(1)
@@ -58,7 +59,7 @@ export function PdfImageGallery({ maxWidth = 800 }: { maxWidth?: number }) {
           return (
             <img
               key={p}
-              src={`${basePath}/${p}.webp`}
+              src={pageSrc(p)}
               alt={`หน้า ${p}`}
               width={width}
               height={height}

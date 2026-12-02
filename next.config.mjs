@@ -1,5 +1,11 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // TCAS Folio pages 4+ are served by a signed-in-only route from /private
+  // (not /public), so they must be bundled with that route.
+  outputFileTracingIncludes: {
+    "/api/tcas-folio/page/\\[page\\]": ["./private/tcas-folio/pages/**/*"],
+  },
+
   // Tree-shake to per-icon imports for common heavy packages — turns
   // `import { X } from "lucide-react"` into the same bundle as the
   // explicit subpath import. Especially impactful for lucide (46 imports).
