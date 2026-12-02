@@ -2,24 +2,26 @@ import { NextRequest, NextResponse } from "next/server"
 import { getDownloadUrl, issueSignedToken, presignUrl } from "@vercel/blob"
 import { getAuthUserId } from "@/lib/auth"
 import { EBOOK_COOKIE, hasEbookAccess } from "@/lib/ebook-access"
-import { TCAS_FOLIO_PDF } from "@/features/tcas-folio/data/content"
 
 /** Signed download links expire quickly — a copied link stops working. */
 const LINK_TTL_MS = 5 * 60_000
+const PDF_PATHNAME = "tcas-folio/Ebook.pdf"
 
 /**
- * Private Vercel Blob store holding the PDF:
- *   TCAS_FOLIO_BLOB_PATHNAME  e.g. "tcas-folio/Ebook.pdf"
- *   TCAS_FOLIO_BLOB_TOKEN     read-write token of that store (falls back to BLOB_READ_WRITE_TOKEN)
+ * The PDF lives in a private Vercel Blob store ("tcas-folio-private"), authed
+ * with the deployment's OIDC token. TCAS_FOLIO_STORE_ID is set by connecting
+ * the store with the "TCAS_FOLIO" prefix — it must be passed explicitly,
+ * because BLOB_STORE_ID points at the older public store.
  */
-async function privateDownloadUrl(): Promise<string | null> {
-  const pathname = process.env.TCAS_FOLIO_BLOB_PATHNAME
-  const token = process.env.TCAS_FOLIO_BLOB_TOKEN ?? process.env.BLOB_READ_WRITE_TOKEN
-  if (!pathname || !token) return null
-
+async function signedDownloadUrl(storeId: string): Promise<string> {
   const validUntil = Date.now() + LINK_TTL_MS
-  const signed = await issueSignedToken({ pathname, operations: ["get"], validUntil, token })
-  const { presignedUrl } = await presignUrl(signed, { operation: "get", pathname, validUntil, access: "private" })
+  const signed = await issueSignedToken({ pathname: PDF_PATHNAME, operations: ["get"], validUntil, storeId })
+  const { presignedUrl } = await presignUrl(signed, {
+    operation: "get",
+    pathname: PDF_PATHNAME,
+    validUntil,
+    access: "private",
+  })
   return getDownloadUrl(presignedUrl) // ?download=1 → browser saves the file
 }
 
@@ -33,11 +35,16 @@ export async function GET(req: NextRequest) {
     return new Response("Forbidden", { status: 403 })
   }
 
-  const signedUrl = await privateDownloadUrl()
-  if (signedUrl) return NextResponse.redirect(signedUrl)
+  const storeId = process.env.TCAS_FOLIO_STORE_ID
+  if (!storeId) {
+    console.error("[tcas-folio/download] TCAS_FOLIO_STORE_ID is not set")
+    return new Response("Download unavailable", { status: 503 })
+  }
 
-  // ponytail: transitional fallback to the old public blob until the private
-  // store env vars are set — remove (and delete the public file) after cut-over.
-  console.warn("[tcas-folio/download] private blob not configured — serving public URL")
-  return NextResponse.redirect(`${TCAS_FOLIO_PDF.fileUrl}?download=1`)
+  try {
+    return NextResponse.redirect(await signedDownloadUrl(storeId))
+  } catch (err) {
+    console.error("[tcas-folio/download] signing failed", err)
+    return new Response("Download unavailable", { status: 503 })
+  }
 }

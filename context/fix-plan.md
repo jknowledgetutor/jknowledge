@@ -234,4 +234,4 @@ Phase 6 ทำทีละหน้าตอนปรับ UI
 - [x] **R12 upsert หา userId ซ้ำ 5 ที่** (`actions.ts`, `save-result.ts`) → `getOrCreateUserId()` ใน ensure-user.ts
 - [x] **R13 ดึงชื่อ/รูปจาก user_metadata 4 แบบ** (ensure-user, dashboard, profile, profile-avatar-link) → `getUserDisplay(user)`
 - [x] **R14 โค้ดตาย/ล้าสมัย** — `getProfileStats`, `getLatestMBTIForUser` ไม่มีคนเรียก; comment อ้าง Clerk/password flow; `AvatarUpload` ไม่ต้อง "use client"; `deletePredictionAction` 3 query → `deleteMany({ where: { id, userId } })`
-- [ ] **R6b PDF ใน private Vercel Blob** — code พร้อม (signed URL 5 นาที); รอสร้าง private store + อัปโหลด + ตั้ง env แล้วลบไฟล์ public เดิม + ลบ fallback
+- [x] **R6b PDF ใน private Vercel Blob** — store `tcas-folio-private` (OIDC + `TCAS_FOLIO_STORE_ID`), อัปโหลดแล้ว, ลบ fallback แล้ว (2 ธ.ค.) — เหลือ: deploy แล้วลบ `Ebook.pdf` ใน store สาธารณะ "Portfolio"

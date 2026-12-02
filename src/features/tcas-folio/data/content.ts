@@ -4,12 +4,11 @@ export const TCAS_FOLIO_PDF = {
   title: "คู่มือทำพอร์ตโฟลิโอ ฉบับเตรียมยื่น TCAS",
   description:
     "รวมแนวทางวางโครงร่าง เลือกผลงาน และนำเสนอพอร์ตโฟลิโอให้โดดเด่น เหมาะสำหรับน้อง ๆ ที่กำลังเตรียมยื่น Portfolio รอบ 1",
-  fileUrl: "https://pztddn9vmk4bwwny.public.blob.vercel-storage.com/Ebook.pdf",
   fileSizeLabel: "101 MB",
 }
 
-/** Client-safe subset — fileUrl must stay server-only (see /api/tcas-folio/download). */
-export type TcasFolioPdfPublic = Omit<typeof TCAS_FOLIO_PDF, "fileUrl">
+/** The PDF itself is only reachable through /api/tcas-folio/download (signed private link). */
+export type TcasFolioPdfPublic = typeof TCAS_FOLIO_PDF
 
 export interface TcasFolioEpisode {
   id: string

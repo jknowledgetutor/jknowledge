@@ -9,11 +9,12 @@
  *   the browser, which handles every effect.
  *
  * Usage:
- *   npm run render:tcas-folio                              # fetch from Vercel Blob
- *   SRC=./path/to/Ebook.pdf npm run render:tcas-folio      # use local file
+ *   SRC=./path/to/Ebook.pdf npm run render:tcas-folio
+ *   (the PDF is in a private Blob store — download it first: `vercel blob get tcas-folio/Ebook.pdf`)
  *
  * Outputs:
- *   public/tcas-folio/pages/{n}.webp
+ *   public/tcas-folio/pages/{n}.webp   pages 1..PUBLIC_PAGES (public preview)
+ *   private/tcas-folio/pages/{n}.webp  the rest (served to signed-in users only)
  *   src/features/tcas-folio/data/pages-manifest.json
  */
 
@@ -23,7 +24,7 @@ import { join } from "node:path"
 import { createServer } from "node:http"
 import { chromium } from "playwright"
 import sharp from "sharp"
-import { TCAS_FOLIO_PDF } from "../src/features/tcas-folio/data/content"
+import { PUBLIC_PAGES } from "../src/features/tcas-folio/data/pages"
 
 const PDFJS_VERSION = "4.8.69" // pin so renders are reproducible
 const RENDER_SCALE = 2 // ~144dpi at A4
@@ -31,6 +32,7 @@ const WEBP_QUALITY = 78
 const TARGET_WIDTH = 1400
 
 const OUT_DIR = join(process.cwd(), "public", "tcas-folio", "pages")
+const PRIVATE_OUT_DIR = join(process.cwd(), "private", "tcas-folio", "pages")
 const MANIFEST_PATH = join(
   process.cwd(),
   "src",
@@ -42,15 +44,10 @@ const MANIFEST_PATH = join(
 
 async function getPdfBuffer(): Promise<Buffer> {
   const localPath = process.env.SRC
-  if (localPath) {
-    if (!existsSync(localPath)) throw new Error(`SRC not found: ${localPath}`)
-    console.log(`→ Reading local PDF: ${localPath}`)
-    return readFile(localPath)
-  }
-  console.log(`→ Fetching PDF from ${TCAS_FOLIO_PDF.fileUrl}`)
-  const res = await fetch(TCAS_FOLIO_PDF.fileUrl)
-  if (!res.ok) throw new Error(`Fetch failed: ${res.status}`)
-  return Buffer.from(await res.arrayBuffer())
+  if (!localPath) throw new Error("Set SRC=./path/to/Ebook.pdf (the PDF is in a private Blob store)")
+  if (!existsSync(localPath)) throw new Error(`SRC not found: ${localPath}`)
+  console.log(`→ Reading local PDF: ${localPath}`)
+  return readFile(localPath)
 }
 
 const HTML = `<!doctype html>
@@ -118,8 +115,10 @@ async function main() {
   const pdfBuffer = await getPdfBuffer()
   console.log(`✓ PDF loaded (${(pdfBuffer.length / 1024 / 1024).toFixed(1)} MB)`)
 
-  if (existsSync(OUT_DIR)) await rm(OUT_DIR, { recursive: true })
-  await mkdir(OUT_DIR, { recursive: true })
+  for (const dir of [OUT_DIR, PRIVATE_OUT_DIR]) {
+    if (existsSync(dir)) await rm(dir, { recursive: true })
+    await mkdir(dir, { recursive: true })
+  }
 
   console.log("→ Launching Chromium…")
   const browser = await chromium.launch()
@@ -194,7 +193,7 @@ async function main() {
     const pipeline = sharp(pngBuffer).resize({ width: TARGET_WIDTH, withoutEnlargement: true })
     const meta = await pipeline.metadata()
     const out = await pipeline.webp({ quality: WEBP_QUALITY, effort: 5 }).toBuffer()
-    await writeFile(join(OUT_DIR, `${p}.webp`), out)
+    await writeFile(join(p <= PUBLIC_PAGES ? OUT_DIR : PRIVATE_OUT_DIR, `${p}.webp`), out)
     if (p === 1) {
       firstWidth = meta.width ?? width
       firstHeight = meta.height ?? height
