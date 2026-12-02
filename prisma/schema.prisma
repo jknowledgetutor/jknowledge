@@ -222,3 +222,14 @@ model MBTIResult {
   @@index([userId])
   @@index([mbtiType])
 }
+
+// ── Rate limiting ─────────────────────────────────────────────────────────────
+// Fixed-window counters for public endpoints (src/server/rate-limit.ts).
+// key = "<bucket>:<client ip>"; rows past resetAt are reused or swept.
+model RateLimit {
+  key     String   @id
+  count   Int      @default(0)
+  resetAt DateTime
+
+  @@index([resetAt])
+}

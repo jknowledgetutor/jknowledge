@@ -6,6 +6,7 @@ import { signToken, verifyToken } from "@/lib/signed-token"
 import { saveMBTIResult } from "@/server/mbti-queries"
 import type { MBTIAnswer, MBTIDimension, MBTIResult } from "@/types/mbti"
 import { getOrCreateUserId } from "@/server/ensure-user"
+import { RATE_RULES, rateLimit } from "@/server/rate-limit"
 
 export interface SaveResultPayload {
   result:      MBTIResult
@@ -66,6 +67,7 @@ function validate(p: SaveResultPayload): SaveResultPayload | null {
 export async function saveQuizResult(payload: SaveResultPayload): Promise<SavedQuizResult> {
   const valid = validate(payload)
   if (!valid) throw new Error("Invalid quiz result")
+  if (!(await rateLimit("mbti-save", RATE_RULES.mbtiSave))) throw new Error("Too many requests")
 
   const supabaseId = await getAuthUserId()
 
@@ -89,6 +91,7 @@ export async function saveQuizResult(payload: SaveResultPayload): Promise<SavedQ
  */
 export async function claimMBTIResultAction(resultId: string, claimToken: string): Promise<{ ok: boolean }> {
   if (!resultId || !verifyToken(CLAIM_PURPOSE, resultId, claimToken)) return { ok: false }
+  if (!(await rateLimit("mbti-claim", RATE_RULES.mbtiClaim))) return { ok: false }
 
   const supabaseId = await getAuthUserId()
   if (!supabaseId) return { ok: false }

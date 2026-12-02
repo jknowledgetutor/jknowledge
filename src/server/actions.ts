@@ -13,6 +13,7 @@ import { buildAdmissionResult } from "@/utils/analyze"
 import { prisma } from "@/lib/prisma"
 import { COMPARE_MAX_SLOTS, type AdmissionResult, type FacultyOption, type RequirementData } from "@/types/tcas"
 import { getOrCreateUserId } from "@/server/ensure-user"
+import { RATE_RULES, rateLimit } from "./rate-limit"
 
 // ── Input guards — server actions are public endpoints; never trust the client ──
 
@@ -28,6 +29,7 @@ export async function savePendingHistoryAction(
   userScore: number
 ): Promise<void> {
   if (!isId(facultyId) || !isScore(userScore)) return
+  if (!(await rateLimit("pending-history", RATE_RULES.pendingHistory))) return
 
   try {
     const supabaseId = await getAuthUserId()
