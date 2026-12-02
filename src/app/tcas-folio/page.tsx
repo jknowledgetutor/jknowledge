@@ -5,6 +5,7 @@ import { SiteFooter } from "@/components/layout/site-footer"
 import { TcasFolioPlayer } from "@/features/tcas-folio/components/tcas-folio-player"
 import { TCAS_FOLIO_PDF, TCAS_FOLIO_EPISODES } from "@/features/tcas-folio/data/content"
 import { Briefcase } from "lucide-react"
+import { EBOOK_COOKIE, hasEbookAccess as verifyEbookCookie } from "@/lib/ebook-access"
 
 export const metadata: Metadata = {
   title: "TCASfolio — คู่มือทำพอร์ตโฟลิโอ TCAS — Jknowledge",
@@ -17,7 +18,7 @@ const PDF_ORIGIN = "https://pztddn9vmk4bwwny.public.blob.vercel-storage.com"
 
 export default async function TcasFolioPage() {
   const cookieStore = await cookies()
-  const hasEbookAccess = cookieStore.get("ebook_access")?.value === "1"
+  const hasEbookAccess = verifyEbookCookie(cookieStore.get(EBOOK_COOKIE)?.value)
 
   return (
     <div className="flex min-h-screen flex-col">

@@ -1,4 +1,5 @@
 import Link from "next/link"
+import { CookieSettingsButton } from "./cookie-settings-button"
 
 // Single source of truth for the site footer — used on every page so the
 // footer is identical everywhere (nav + legal + attribution + copyright).
@@ -28,6 +29,7 @@ export function SiteFooter() {
               {link.label}
             </Link>
           ))}
+          <CookieSettingsButton className="transition-colors hover:text-green-700" />
         </nav>
 
         <div className="space-y-1 text-center">

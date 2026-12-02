@@ -2,22 +2,25 @@ import "server-only"
 
 import type { User as SupabaseUser } from "@supabase/supabase-js"
 import { prisma } from "@/lib/prisma"
+import { getUserDisplay } from "@/features/auth/lib/user-display"
 
-function displayName(user: SupabaseUser): string | null {
-  const meta = user.user_metadata ?? {}
-  const first = typeof meta.first_name === "string" ? meta.first_name : ""
-  const last = typeof meta.last_name === "string" ? meta.last_name : ""
-  const joined = `${first} ${last}`.trim()
-  if (joined) return joined
-  if (typeof meta.full_name === "string" && meta.full_name.trim()) {
-    return meta.full_name.trim()
-  }
-  return null
+/**
+ * Internal User.id for a signed-in Supabase user. Creates a bare row if
+ * ensureUser() hasn't run yet (e.g. it failed during the OAuth callback).
+ */
+export async function getOrCreateUserId(supabaseId: string): Promise<string> {
+  const user = await prisma.user.upsert({
+    where:  { supabaseId },
+    update: {},
+    create: { supabaseId },
+    select: { id: true },
+  })
+  return user.id
 }
 
 /**
  * Sync a Supabase auth user into the Prisma User table (webhook replacement).
- * Called from /auth/callback (OAuth), sign-up verification, and server actions.
+ * Called from /auth/callback after the OAuth code exchange.
  *
  * Fallback path: imported users (from Clerk) have a row keyed by email with
  * supabaseId null — claim that row instead of violating the email unique
@@ -25,7 +28,7 @@ function displayName(user: SupabaseUser): string | null {
  */
 export async function ensureUser(user: SupabaseUser) {
   const email = user.email ?? null
-  const name = displayName(user)
+  const name = getUserDisplay(user).fullName || null
 
   const existing = await prisma.user.findUnique({
     where: { supabaseId: user.id },
