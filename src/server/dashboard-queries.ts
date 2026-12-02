@@ -4,28 +4,31 @@ import type { PredictionHistoryItem } from "./queries"
 import type { MBTIProfile } from "@/types/mbti"
 
 export interface DashboardPageData {
-  /** `User.name` from the DB (populated by the Clerk webhook) — null if not synced yet. */
+  /** `User.name` from the DB (backfilled by ensureUser) — null if not synced yet. */
   dbName:           string | null
+  /** Latest 20 analyses for the list */
   history:          PredictionHistoryItem[]
+  /** Counts over ALL analyses (not just the 20 listed) */
+  counts:           { total: number; high: number; low: number }
   latestMBTI:       { id: string; mbtiType: string; createdAt: Date } | null
   mbtiProfile:      MBTIProfile | null
   mbtiTopFaculties: MBTIFacultyMatch[]
 }
 
 const EMPTY: DashboardPageData = {
-  dbName: null, history: [], latestMBTI: null, mbtiProfile: null, mbtiTopFaculties: [],
+  dbName: null, history: [], counts: { total: 0, high: 0, low: 0 }, latestMBTI: null, mbtiProfile: null, mbtiTopFaculties: [],
 }
 
 /**
  * Single loader for `/dashboard` — replaces the previous 2-wave fetch
- * (currentUser + getDashboardHistory + getLatestMBTIResultForClerkUser, each
+ * (currentUser + getDashboardHistory + getLatestMBTIResultForUser, each
  * running its own `prisma.user.findUnique`) with one query for user + predictions,
  * then the latest MBTI result, then its profile + top faculties in parallel.
  * Not cached — user-specific data that changes on every prediction/quiz.
  */
-export async function getDashboardPageData(clerkId: string): Promise<DashboardPageData> {
+export async function getDashboardPageData(supabaseId: string): Promise<DashboardPageData> {
   const user = await prisma.user.findUnique({
-    where:  { clerkId },
+    where:  { supabaseId },
     select: {
       id:   true,
       name: true,
@@ -57,11 +60,20 @@ export async function getDashboardPageData(clerkId: string): Promise<DashboardPa
 
   // MBTIResult.userId has no Prisma relation to User (see schema.prisma), so this
   // stays a second query — but it reuses `user.id` instead of looking the user up again.
-  const latestMBTI = await prisma.mBTIResult.findFirst({
-    where:   { userId: user.id },
-    orderBy: { createdAt: "desc" },
-    select:  { id: true, mbtiType: true, createdAt: true },
-  })
+  const [latestMBTI, byChance] = await Promise.all([
+    prisma.mBTIResult.findFirst({
+      where:   { userId: user.id },
+      orderBy: { createdAt: "desc" },
+      select:  { id: true, mbtiType: true, createdAt: true },
+    }),
+    prisma.predictionHistory.groupBy({ by: ["chance"], where: { userId: user.id }, _count: { _all: true } }),
+  ])
+  const countOf = (c: string) => byChance.find((g) => g.chance === c)?._count._all ?? 0
+  const counts = {
+    total: byChance.reduce((a, g) => a + g._count._all, 0),
+    high:  countOf("high"),
+    low:   countOf("low"),
+  }
 
   const [mbtiProfile, mbtiTopFaculties] = latestMBTI
     ? await Promise.all([
@@ -70,5 +82,5 @@ export async function getDashboardPageData(clerkId: string): Promise<DashboardPa
       ])
     : [null, [] as MBTIFacultyMatch[]]
 
-  return { dbName: user.name, history, latestMBTI, mbtiProfile, mbtiTopFaculties }
+  return { dbName: user.name, history, counts, latestMBTI, mbtiProfile, mbtiTopFaculties }
 }

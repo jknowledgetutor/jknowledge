@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma"
+import { requireAdmin } from "@/lib/admin"
 import {
   summarizeChance,
   summarizeMbti,
@@ -9,7 +10,7 @@ import {
 // Admin dashboard data. NOT cached — admins want live numbers, and these pages
 // are gated + low-traffic. Each function fans out with Promise.all to keep
 // wall-clock time low. Mirrors the groupBy/aggregate/_count patterns in
-// src/server/queries.ts (e.g. getProfileStats).
+// src/server/queries.ts (e.g. getProfilePageData).
 
 const DAY_MS = 86_400_000
 const daysAgo = (n: number) => new Date(Date.now() - n * DAY_MS)
@@ -17,7 +18,7 @@ const daysAgo = (n: number) => new Date(Date.now() - n * DAY_MS)
 // ── Insights ──────────────────────────────────────────────────────────────────
 
 export type AdminInsights = {
-  users: { total: number; new7: number; new30: number; active: number }
+  users: { total: number; new7: number; new30: number; active: number; didMbti: number }
   predictions: {
     total: number
     last7: number
@@ -35,6 +36,9 @@ export type AdminInsights = {
 }
 
 export async function getAdminInsights(): Promise<AdminInsights> {
+  // Defense in depth: the /admin layout also checks, but layouts don't re-run on
+  // client navigation and these functions return user data (emails).
+  await requireAdmin()
   const [
     totalUsers,
     newUsers7,
@@ -49,6 +53,7 @@ export async function getAdminInsights(): Promise<AdminInsights> {
     mbtiGrouped,
     mbtiIncomplete,
     mbtiDuration,
+    mbtiSignedInUsers,
   ] = await Promise.all([
     prisma.user.count(),
     prisma.user.count({ where: { createdAt: { gte: daysAgo(7) } } }),
@@ -68,6 +73,10 @@ export async function getAdminInsights(): Promise<AdminInsights> {
     prisma.mBTIResult.groupBy({ by: ["mbtiType"], _count: { _all: true } }),
     prisma.mBTIResult.count({ where: { answeredCount: { lt: 16 } } }),
     prisma.mBTIResult.aggregate({ _avg: { durationMs: true } }),
+    // MBTIResult has no FK relation to User — distinct signed-in userIds for
+    // the conversion-funnel stage count.
+    // Count in Postgres instead of loading every signed-in row just to take .length
+    prisma.$queryRaw<{ n: bigint }[]>`SELECT COUNT(DISTINCT "userId") AS n FROM "MBTIResult" WHERE "userId" IS NOT NULL`,
   ])
 
   // Resolve faculty names for the top-analyzed list in one extra roundtrip.
@@ -87,7 +96,13 @@ export async function getAdminInsights(): Promise<AdminInsights> {
   }))
 
   return {
-    users: { total: totalUsers, new7: newUsers7, new30: newUsers30, active: activeUsers },
+    users: {
+      total: totalUsers,
+      new7: newUsers7,
+      new30: newUsers30,
+      active: activeUsers,
+      didMbti: Number(mbtiSignedInUsers[0]?.n ?? 0),
+    },
     predictions: {
       total: totalPredictions,
       last7: predictions7,
@@ -129,6 +144,9 @@ const sampleSelect = {
 } as const
 
 export async function getDataHealth(): Promise<DataHealth> {
+  // Defense in depth: the /admin layout also checks, but layouts don't re-run on
+  // client navigation and these functions return user data (emails).
+  await requireAdmin()
   const [
     yearAgg,
     facultiesNoScores,

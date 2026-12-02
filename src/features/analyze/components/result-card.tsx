@@ -6,7 +6,6 @@ import { ScoreTrendChartLazy as ScoreTrendChart } from "./score-trend-chart-lazy
 import { ScorePositionBar } from "./score-position-bar"
 import { ShareResultButton } from "./share-result-button"
 import { MBTIMatchBadge } from "./mbti-match-badge"
-import { majorSlugFromFaculty } from "@/lib/major-canonical"
 import type { AdmissionResult } from "@/types/tcas"
 import {
   TrendingUp,
@@ -41,7 +40,7 @@ const chanceIconConfig: Record<AdmissionResult["chance"], { icon: LucideIcon; co
 }
 
 export function ResultCard({ result, onReset }: ResultCardProps) {
-  const { faculty, userScore, chance, gap, latestMinScore, latestAvgScore, trend } = result
+  const { faculty, userScore, chance, gap, latestYear, latestMinScore, highChanceThreshold, trend } = result
   const color        = CHANCE_CONFIG[chance]
   const trendInfo    = trendConfig[trend]
   const chanceIconInfo = chanceIconConfig[chance]
@@ -73,14 +72,21 @@ export function ResultCard({ result, onReset }: ResultCardProps) {
             <p className={cn("text-lg font-bold tabular-nums sm:text-2xl", color.text)}>{userScore.toFixed(1)}</p>
           </div>
           <div className="rounded-xl bg-gray-50 p-3">
-            <p className="text-xs text-gray-500 mb-0.5">ต่ำสุดของคณะ</p>
+            <p className="text-xs text-gray-500 mb-0.5">ต่ำสุดปี {latestYear}</p>
             <p className="text-lg font-bold tabular-nums sm:text-2xl text-gray-700">{latestMinScore.toFixed(1)}</p>
           </div>
           <div className="rounded-xl bg-gray-50 p-3">
-            <p className="text-xs text-gray-500 mb-0.5">เฉลี่ยของคณะ</p>
-            <p className="text-lg font-bold tabular-nums sm:text-2xl text-gray-700">{latestAvgScore.toFixed(1)}</p>
+            <p className="text-xs text-gray-500 mb-0.5">เกณฑ์โอกาสสูง</p>
+            <p className="text-lg font-bold tabular-nums sm:text-2xl text-gray-700">
+              {highChanceThreshold !== null ? highChanceThreshold.toFixed(1) : "–"}
+            </p>
           </div>
         </div>
+        <p className="-mt-4 text-xs text-gray-500">
+          {highChanceThreshold !== null
+            ? "ประมาณการ: โอกาสสูง = คะแนนถึงคะแนนต่ำสุดที่สูงที่สุดใน 3 ปีล่าสุด"
+            : "ประมาณการ: คณะนี้มีข้อมูลปีเดียว จึงยังบอกระดับโอกาสสูงไม่ได้"}
+        </p>
 
         {/* ── Gap badge ── */}
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-border/50 bg-gray-50 px-4 py-2.5">
@@ -94,7 +100,7 @@ export function ResultCard({ result, onReset }: ResultCardProps) {
         <ScorePositionBar
           userScore={userScore}
           minScore={latestMinScore}
-          avgScore={latestAvgScore}
+          highThreshold={highChanceThreshold}
           chance={chance}
         />
 
@@ -113,7 +119,7 @@ export function ResultCard({ result, onReset }: ResultCardProps) {
           <span>
             จำนวนที่นั่งปีล่าสุด:{" "}
             <strong className="text-gray-700">
-              {faculty.scores.sort((a, b) => b.year - a.year)[0]?.seats ?? "–"} ที่นั่ง
+              {result.latestSeats ?? "–"} ที่นั่ง
             </strong>
           </span>
         </div>
@@ -138,11 +144,7 @@ export function ResultCard({ result, onReset }: ResultCardProps) {
 
         {/* ── See this faculty at other universities ── */}
         <Link
-          href={`/analyze/major/${majorSlugFromFaculty({
-            name:      faculty.name,
-            program:   faculty.program,
-            majorName: faculty.majorName,
-          })}`}
+          href={`/analyze/major/${faculty.majorSlug}`}
           className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-gray-200 bg-white py-2.5 text-sm font-medium text-gray-700 transition-colors hover:border-green-300 hover:bg-green-50 hover:text-green-700"
         >
           <Building2 className="h-4 w-4" />

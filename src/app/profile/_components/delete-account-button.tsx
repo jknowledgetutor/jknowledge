@@ -1,8 +1,8 @@
 "use client"
 
 import { useState, useTransition } from "react"
-import { useClerk, useUser } from "@clerk/nextjs"
 import { useRouter } from "next/navigation"
+import { createClient } from "@/lib/supabase/client"
 import { Trash2, AlertTriangle, Loader2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useToast } from "@/components/ui/toaster"
@@ -14,8 +14,6 @@ export function DeleteAccountButton() {
   const [open, setOpen]         = useState(false)
   const [phrase, setPhrase]     = useState("")
   const [pending, startDelete]  = useTransition()
-  const { signOut }             = useClerk()
-  const { user }                = useUser()
   const router                  = useRouter()
   const { toast }               = useToast()
 
@@ -26,26 +24,18 @@ export function DeleteAccountButton() {
     }
 
     startDelete(async () => {
-      // 1) Wipe DB rows (predictions + MBTI results + User row)
+      // Server action wipes DB rows AND revokes the Supabase auth user
       const res = await deleteAccountAction()
       if (!res.ok) {
         toast("ลบข้อมูลไม่สำเร็จ ลองอีกครั้ง", "error")
         return
       }
 
-      // 2) Delete Clerk account from the client (uses the signed-in session)
-      try {
-        if (user) await user.delete()
-      } catch {
-        // If Clerk delete fails, sign out instead — DB rows are gone, account is orphan
-        await signOut(() => router.push("/"))
-        toast("ลบข้อมูลแล้ว แต่ลบบัญชี Clerk ไม่สำเร็จ — ติดต่อ admin", "info")
-        return
-      }
-
-      // 3) Sign out + go home
-      await signOut(() => router.push("/"))
+      // Clear the local session cookies, then go home
+      await createClient().auth.signOut()
       toast("ลบบัญชีและข้อมูลเรียบร้อยแล้ว", "success")
+      router.push("/")
+      router.refresh()
     })
   }
 

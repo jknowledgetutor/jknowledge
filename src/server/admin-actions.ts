@@ -1,7 +1,7 @@
 "use server"
 
-import { currentUser } from "@clerk/nextjs/server"
 import { revalidateTag } from "next/cache"
+import { getAuthUser } from "@/lib/auth"
 import { isAdmin } from "@/lib/is-admin"
 import { CACHE_TAGS, type CacheTag } from "./cache-tags"
 
@@ -16,7 +16,7 @@ export type RevalidateResult = { ok: boolean; revalidatedTags: CacheTag[] }
  * immediately instead of waiting out the 30–60 min revalidate TTL.
  */
 export async function revalidateCacheAction(tags: CacheTag[]): Promise<RevalidateResult> {
-  const user = await currentUser()
+  const user = await getAuthUser()
   if (!isAdmin(user)) return { ok: false, revalidatedTags: [] }
 
   const valid = tags.filter((t): t is CacheTag => TAG_SET.has(t))

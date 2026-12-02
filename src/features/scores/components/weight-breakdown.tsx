@@ -9,6 +9,7 @@ const GROUP_CONFIG: Record<
   TGAT:      { bg: "bg-blue-50",   text: "text-blue-700",   border: "border-blue-100",   dot: "bg-blue-500" },
   TPAT:      { bg: "bg-purple-50", text: "text-purple-700", border: "border-purple-100", dot: "bg-purple-500" },
   "A-Level": { bg: "bg-amber-50",  text: "text-amber-700",  border: "border-amber-100",  dot: "bg-amber-500" },
+  GPA:       { bg: "bg-slate-50",  text: "text-slate-700",  border: "border-slate-100",  dot: "bg-slate-500" },
 }
 
 interface Props {

@@ -10,7 +10,7 @@
 //   • Each insight is independently skippable — return null when not applicable.
 
 import { weightsToSubjects, calculateWeightedScore } from "./subjects"
-import { calculateAdmissionChance } from "@/utils/analyze"
+import { calculateAdmissionChance, getHighChanceThreshold } from "@/utils/analyze"
 import type { MajorComparisonEntry } from "@/server/queries"
 import type { UserScoresState } from "./user-scores"
 
@@ -47,7 +47,7 @@ function entryChance(
     chance:   calculateAdmissionChance(
       weighted,
       entry.latestMinScore,
-      entry.latestAvgScore ?? entry.latestMinScore,
+      getHighChanceThreshold(entry.scores),
     ),
   }
 }

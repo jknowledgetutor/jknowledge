@@ -59,10 +59,9 @@ export function ScoreTrendChart({ scores, userScore }: ScoreTrendChartProps) {
     .map((s) => ({
       year: s.year,
       "คะแนนต่ำสุด": s.minScore,
-      "คะแนนเฉลี่ย": s.avgScore,
     }))
 
-  const allScores = scores.flatMap((s) => [s.minScore, s.avgScore])
+  const allScores = scores.map((s) => s.minScore)
   const minY = Math.max(0, Math.floor(Math.min(...allScores, userScore) - 3))
   const maxY = Math.min(100, Math.ceil(Math.max(...allScores, userScore) + 3))
 
@@ -114,14 +113,6 @@ export function ScoreTrendChart({ scores, userScore }: ScoreTrendChartProps) {
             stroke="#ef4444"
             strokeWidth={2}
             dot={{ r: 3, fill: "#ef4444" }}
-            activeDot={{ r: 5 }}
-          />
-          <Line
-            type="monotone"
-            dataKey="คะแนนเฉลี่ย"
-            stroke="#f59e0b"
-            strokeWidth={2}
-            dot={{ r: 3, fill: "#f59e0b" }}
             activeDot={{ r: 5 }}
           />
         </LineChart>

@@ -62,12 +62,11 @@ export function ScoreHistoryChart({ scores }: ScoreHistoryChartProps) {
     .map((s) => ({
       year: s.year,
       "คะแนนต่ำสุด": s.minScore,
-      "คะแนนเฉลี่ย": s.avgScore,
       ...(s.maxScore !== undefined ? { "คะแนนสูงสุด": s.maxScore } : {}),
     }))
 
   const allValues = scores.flatMap((s) =>
-    [s.minScore, s.avgScore, s.maxScore].filter((v): v is number => v !== undefined)
+    [s.minScore, s.maxScore].filter((v): v is number => v !== undefined)
   )
   const minY = Math.max(0, Math.floor(Math.min(...allValues) - 2))
   const maxY = Math.min(100, Math.ceil(Math.max(...allValues) + 2))
@@ -101,14 +100,6 @@ export function ScoreHistoryChart({ scores }: ScoreHistoryChartProps) {
           stroke="#ef4444"
           strokeWidth={2.5}
           dot={{ r: 4, fill: "#ef4444", strokeWidth: 0 }}
-          activeDot={{ r: 6 }}
-        />
-        <Line
-          type="monotone"
-          dataKey="คะแนนเฉลี่ย"
-          stroke="#f59e0b"
-          strokeWidth={2.5}
-          dot={{ r: 4, fill: "#f59e0b", strokeWidth: 0 }}
           activeDot={{ r: 6 }}
         />
         <Line

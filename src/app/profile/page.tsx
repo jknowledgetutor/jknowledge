@@ -1,45 +1,40 @@
-import { auth, currentUser } from "@clerk/nextjs/server"
 import { redirect } from "next/navigation"
+import { getAuthUser } from "@/lib/auth"
 import Link from "next/link"
 import { Suspense } from "react"
 import Header from "@/components/layout/header"
 import { getProfilePageData } from "@/server/queries"
-import { AvatarUpload } from "./_components/avatar-upload"
+import { ProfileAvatar } from "./_components/profile-avatar"
 import { EditNameForm }  from "./_components/edit-name-form"
 import { SignOutButton } from "./_components/sign-out-button"
 import { DeleteAccountButton } from "./_components/delete-account-button"
 import { getMBTIProfile } from "@/data/mbti-types"
 import {
-  BarChart2, KeyRound, Mail, CalendarDays, TrendingUp, Brain, ChevronRight,
+  BarChart2, Mail, CalendarDays, TrendingUp, Brain, ChevronRight,
 } from "lucide-react"
 import type { Metadata } from "next"
+import { formatThaiDateLong } from "@/lib/thai-date"
+import { getUserDisplay } from "@/features/auth/lib/user-display"
 
 export const metadata: Metadata = {
   title: "โปรไฟล์ — Jknowledge",
 }
 
 function formatThaiDate(date: Date | null) {
-  if (!date) return "—"
-  return new Intl.DateTimeFormat("th-TH", {
-    day: "numeric", month: "long", year: "numeric",
-  }).format(date)
+  return date ? formatThaiDateLong(date) : "—"
 }
 
 export default async function ProfilePage() {
-  const { userId: clerkId } = await auth()
-  if (!clerkId) redirect("/sign-in")
-
-  const user = await currentUser()
+  const user = await getAuthUser()
   if (!user) redirect("/sign-in")
 
-  const firstName = user.firstName ?? ""
-  const lastName  = user.lastName  ?? ""
-  const fullName  = [firstName, lastName].filter(Boolean).join(" ") || "ผู้ใช้"
-  const email     = user.emailAddresses[0]?.emailAddress ?? "—"
-  const initials  = (firstName[0] ?? (fullName[0] ?? "U")).toUpperCase()
+  const display = getUserDisplay(user)
+  const { firstName, lastName, initials, avatarUrl } = display
+  const fullName  = display.fullName || "ผู้ใช้"
+  const email     = user.email ?? "—"
 
   // Kick off DB work in parallel with rendering; Suspense streams the rest.
-  const dataPromise = getProfilePageData(clerkId)
+  const dataPromise = getProfilePageData(user.id)
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -50,8 +45,8 @@ export default async function ProfilePage() {
         {/* ── Avatar + name hero ── */}
         <div className="rounded-2xl border border-gray-200 bg-white p-6">
           <div className="flex items-center gap-5">
-            <AvatarUpload
-              initialImageUrl={user.imageUrl}
+            <ProfileAvatar
+              initialImageUrl={avatarUrl}
               initials={initials}
               fullName={fullName}
             />
@@ -99,14 +94,6 @@ export default async function ProfilePage() {
 
         {/* ── Account actions ── */}
         <section className="rounded-2xl border border-gray-200 bg-white p-2">
-          <Link
-            href="/sign-in/forgot-password"
-            className="flex w-full items-center gap-2.5 rounded-xl px-4 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50"
-          >
-            <KeyRound className="h-4 w-4 text-gray-400" />
-            เปลี่ยนรหัสผ่าน
-          </Link>
-          <div className="mx-4 h-px bg-gray-100" />
           <SignOutButton />
         </section>
 

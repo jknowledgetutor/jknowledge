@@ -40,7 +40,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   return {
     title:       `${label} ${count} มหาวิทยาลัย — Jknowledge`,
-    description: `ดูคะแนนต่ำสุด เฉลี่ย จำนวนรับของ ${label} ทุกมหาวิทยาลัยที่เปิดสอน เรียงจากคะแนนต่ำสุด ${minStr} ของ ${easiest?.university.shortName ?? ""} ขึ้นไป — ข้อมูลย้อนหลัง 6 ปี อ้างอิงจาก mytcas`,
+    description: `ดูคะแนนต่ำสุด สูงสุด จำนวนรับของ ${label} ทุกมหาวิทยาลัยที่เปิดสอน เรียงจากคะแนนต่ำสุด ${minStr} ของ ${easiest?.university.shortName ?? ""} ขึ้นไป — ข้อมูลย้อนหลัง 6 ปี อ้างอิงจาก mytcas`,
     alternates: {
       canonical: `${SITE_URL}/analyze/major/${slug}`,
     },
@@ -123,7 +123,7 @@ export default async function MajorPage({ params }: PageProps) {
                   {label}
                 </h1>
                 <p className="mt-1 text-sm text-gray-500">
-                  เปรียบเทียบคะแนนต่ำสุด · เฉลี่ย · จำนวนรับของทุกมหาวิทยาลัยที่เปิดสอนคณะนี้
+                  เปรียบเทียบคะแนนต่ำสุด · สูงสุด · จำนวนรับของทุกมหาวิทยาลัยที่เปิดสอนคณะนี้
                 </p>
               </div>
             </div>

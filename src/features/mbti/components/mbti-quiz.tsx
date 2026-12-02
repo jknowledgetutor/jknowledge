@@ -23,6 +23,7 @@ import { useSessionSeed } from "../hooks/use-session-seed"
 import { MBTIResultCard } from "./mbti-result-card"
 import { MBTIReveal } from "./mbti-reveal"
 import { saveQuizResult } from "../actions/save-result"
+import { MBTI_CLAIM_TOKEN_KEY, MBTI_RESULT_KEY } from "@/lib/mbti-claim"
 import { getLastMBTIResultAction, type LastMBTIResultSummary } from "../actions/get-last-result"
 import { trackMBTIStart, trackMBTIComplete, trackMBTIRestart } from "@/lib/analytics"
 import { MBTICharacter } from "./mbti-character"
@@ -96,7 +97,7 @@ export function MBTIQuiz() {
   const handleNextRef = useRef<() => void>(() => {})
 
   // Build the per-session stratified subset once the seed is available.
-  // The seed comes from Clerk userId (signed-in) or a persisted guest uuid —
+  // The seed comes from the Supabase user id (signed-in) or a persisted guest uuid —
   // same seed always yields the same 24 items in the same order, so retakes
   // are directly comparable.
   useEffect(() => {
@@ -109,14 +110,14 @@ export function MBTIQuiz() {
   // Check for a previously-saved result (only relevant before the quiz starts)
   useEffect(() => {
     let id: string | null = null
-    try { id = localStorage.getItem("mbti_result_id") } catch { /* storage blocked */ }
+    try { id = localStorage.getItem(MBTI_RESULT_KEY) } catch { /* storage blocked */ }
     if (!id) return
     getLastMBTIResultAction(id)
       .then((info) => {
         if (info) {
           setResumeInfo(info)
         } else {
-          try { localStorage.removeItem("mbti_result_id") } catch { /* storage blocked */ }
+          try { localStorage.removeItem(MBTI_RESULT_KEY) } catch { /* storage blocked */ }
         }
       })
       .catch(() => {})
@@ -191,9 +192,13 @@ export function MBTIQuiz() {
         questionsAnswered: newAnswers.length,
       })
       saveQuizResult({ result: mbtiResult, answers: newAnswers, durationMs })
-        .then((id) => {
+        .then(({ id, claimToken }) => {
           setResultId(id)
-          try { localStorage.setItem("mbti_result_id", id) } catch { /* storage blocked */ }
+          try {
+            localStorage.setItem(MBTI_RESULT_KEY, id)
+            if (claimToken) localStorage.setItem(MBTI_CLAIM_TOKEN_KEY, claimToken)
+            else localStorage.removeItem(MBTI_CLAIM_TOKEN_KEY)
+          } catch { /* storage blocked */ }
         })
         .catch(console.error)
 
@@ -230,7 +235,9 @@ export function MBTIQuiz() {
 
     setHistory((h) => h.slice(0, -1))
     setAnswered((a) => a.slice(0, -1))
-    setPool((pool) => [...pool, prevQ])
+    // Front of the pool: pickNextQuestion takes the first match for the dimension,
+    // so the question being revisited is the one shown (with its old answer).
+    setPool((pool) => [prevQ, ...pool])
     setProgress({
       ...progress,
       [dim]: {
@@ -374,7 +381,12 @@ export function MBTIQuiz() {
 
           {/* CTA */}
           <button
-            onClick={() => { setStarted(true); trackMBTIStart() }}
+            onClick={() => {
+              setStarted(true)
+              setQuestionStartTime(Date.now())
+              quizStartTimeRef.current = Date.now()
+              trackMBTIStart()
+            }}
             className="inline-flex h-12 w-full items-center justify-center gap-1.5 rounded-xl bg-green-600 text-sm font-semibold text-white hover:bg-green-700 motion-safe:transition-colors outline-none focus-visible:ring-2 focus-visible:ring-green-500 focus-visible:ring-offset-2"
           >
             เริ่มค้นหาบุคลิกของฉัน

@@ -9,7 +9,7 @@
 // Each slot computes its own weighted score from the shared inputs; slots
 // without weights fall back to a single total input.
 
-import { useState, useEffect, useMemo, useTransition, useCallback } from "react"
+import { useState, useEffect, useMemo, useRef, useTransition, useCallback } from "react"
 import { useSearchParams } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { CompareSlotPicker } from "./compare-slot-picker"
@@ -30,25 +30,19 @@ import {
   clearCompareState,
 } from "@/features/compare/lib/storage"
 import { COMPARE_MIN_SLOTS, COMPARE_MAX_SLOTS } from "@/types/tcas"
-import type { University, AdmissionResult, RequirementData } from "@/types/tcas"
+import type { University, AdmissionResult, RequirementData, FacultyOption } from "@/types/tcas"
 import { Plus, AlertTriangle, GitCompareArrows } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
-interface FacultyOption {
-  id:        string
-  name:      string
-  program:   string
-  majorName?: string
-  detail?:   string
-}
 
 interface SlotState {
   facultyId:    string | null
   facultyMeta:  FacultyOption | null
   universityId: string | null
-  requirement:  RequirementData | null
+  /** undefined = not loaded yet · null = loaded, faculty has no weights */
+  requirement:  RequirementData | null | undefined
 }
 
 interface CompareClientProps {
@@ -60,7 +54,7 @@ const emptySlot = (): SlotState => ({
   facultyId:    null,
   facultyMeta:  null,
   universityId: null,
-  requirement:  null,
+  requirement:  undefined,
 })
 
 function Spinner() {
@@ -132,6 +126,7 @@ export function CompareClient({ universities, filterYear }: CompareClientProps) 
             program:   data.program,
             majorName: data.majorName,
             detail:    data.detail,
+            campus:    data.campus,
           },
           requirement: data.requirement,
         }
@@ -177,7 +172,7 @@ export function CompareClient({ universities, filterYear }: CompareClientProps) 
           facultyId:    next.facultyId,
           facultyMeta:  next.facultyMeta,
           universityId: next.universityId,
-          requirement:  null,
+          requirement:  undefined,
         }
         return copy
       })
@@ -192,12 +187,16 @@ export function CompareClient({ universities, filterYear }: CompareClientProps) 
     []
   )
 
-  // Load requirement whenever a slot's facultyId changes
+  // Load requirement whenever a slot's facultyId changes. `undefined` marks
+  // "not loaded" so a faculty without weights (null) isn't re-fetched forever.
+  const inflight = useRef(new Set<string>())
   useEffect(() => {
     if (!hydrated) return
     slots.forEach((slot, idx) => {
-      if (slot.facultyId && slot.requirement === null) {
-        getFacultyRequirementAction(slot.facultyId).then((req) => {
+      const key = `${idx}:${slot.facultyId}`
+      if (slot.facultyId && slot.requirement === undefined && !inflight.current.has(key)) {
+        inflight.current.add(key)
+        getFacultyRequirementAction(slot.facultyId).finally(() => inflight.current.delete(key)).then((req) => {
           setSlots((prev) => {
             const copy = [...prev]
             // Guard: the slot's facultyId may have changed while we awaited
@@ -262,7 +261,7 @@ export function CompareClient({ universities, filterYear }: CompareClientProps) 
   const filledSlots   = slots.filter((s) => s.facultyId).length
   const hasAnyScore   = Object.values(subjectScores).some((v) => parseFloat(v) > 0)
   const hasFallback   = parseFloat(fallbackScore) > 0
-  const allReqsLoaded = slots.every((s) => !s.facultyId || s.requirement !== null)
+  const allReqsLoaded = slots.every((s) => !s.facultyId || s.requirement !== undefined)
   const isReady       = filledSlots >= COMPARE_MIN_SLOTS && (hasAnyScore || hasFallback) && allReqsLoaded
 
   // ── Submit ─────────────────────────────────────────────────────────────────

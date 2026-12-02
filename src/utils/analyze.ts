@@ -1,16 +1,57 @@
-import type { AdmissionChance, YearlyScore } from "@/types/tcas"
+import type { AdmissionChance, AdmissionResult, FacultyWithScores, YearlyScore } from "@/types/tcas"
+
+/** จำนวนปีล่าสุด (ที่มีข้อมูล) ที่ใช้หาเกณฑ์ "โอกาสสูง" */
+export const HIGH_CHANCE_WINDOW = 3
 
 /**
- * คำนวณโอกาสรับจากคะแนนผู้ใช้เทียบกับข้อมูลย้อนหลัง
+ * เกณฑ์ "โอกาสสูง" = คะแนนต่ำสุดที่สูงที่สุดใน 3 ปีล่าสุดที่มีข้อมูล
+ * (สูงกว่าคะแนนต่ำสุดทุกปีที่ผ่านมา) — ใช้ข้อมูลจริงล้วน ไม่มีค่าที่คำนวณขึ้นเอง
+ * คืน null เมื่อมีข้อมูลน้อยกว่า 2 ปี: ข้อมูลปีเดียวไม่พอจะบอกว่า "สูง"
+ */
+export function getHighChanceThreshold(
+  scores: Pick<YearlyScore, "year" | "minScore">[]
+): number | null {
+  const recent = [...scores].sort((a, b) => b.year - a.year).slice(0, HIGH_CHANCE_WINDOW)
+  if (recent.length < 2) return null
+  return Math.max(...recent.map((s) => s.minScore))
+}
+
+/**
+ * คำนวณโอกาสรับ (ประมาณการ) จากคะแนนผู้ใช้เทียบกับข้อมูลย้อนหลัง
+ *  - high:        ≥ เกณฑ์โอกาสสูง (getHighChanceThreshold)
+ *  - competitive: ≥ คะแนนต่ำสุดปีล่าสุด
+ *  - low:         ต่ำกว่าคะแนนต่ำสุดปีล่าสุด
  */
 export function calculateAdmissionChance(
   userScore: number,
-  minScore: number,
-  avgScore: number
+  latestMinScore: number,
+  highThreshold: number | null
 ): AdmissionChance {
-  if (userScore >= avgScore) return "high"
-  if (userScore >= minScore) return "competitive"
+  if (highThreshold !== null && userScore >= highThreshold) return "high"
+  if (userScore >= latestMinScore) return "competitive"
   return "low"
+}
+
+/** สร้างผลวิเคราะห์จากคณะ + คะแนนผู้ใช้ — null ถ้าคณะไม่มีข้อมูลคะแนน */
+export function buildAdmissionResult(
+  faculty: FacultyWithScores,
+  userScore: number
+): AdmissionResult | null {
+  if (faculty.scores.length === 0) return null
+  const latest = [...faculty.scores].sort((a, b) => b.year - a.year)[0]
+  const highChanceThreshold = getHighChanceThreshold(faculty.scores)
+  return {
+    faculty,
+    userScore,
+    chance: calculateAdmissionChance(userScore, latest.minScore, highChanceThreshold),
+    gap: userScore - latest.minScore,
+    latestYear: latest.year,
+    latestMinScore: latest.minScore,
+    highChanceThreshold,
+    latestMaxScore: latest.maxScore,
+    latestSeats: latest.seats,
+    trend: calculateTrend(faculty.scores),
+  }
 }
 
 /**

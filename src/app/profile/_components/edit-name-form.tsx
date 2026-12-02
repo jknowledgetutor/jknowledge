@@ -1,8 +1,9 @@
 "use client"
 
-import { useUser } from "@clerk/nextjs"
 import { useState } from "react"
 import { Check, Pencil, X } from "lucide-react"
+import { createClient } from "@/lib/supabase/client"
+import { updateProfileNameAction } from "@/server/actions"
 import { cn } from "@/lib/utils"
 
 export function EditNameForm({
@@ -12,7 +13,6 @@ export function EditNameForm({
   firstName: string
   lastName:  string
 }) {
-  const { user } = useUser()
   const [editing,   setEditing]   = useState(false)
   const [first,     setFirst]     = useState(initialFirst)
   const [last,      setLast]      = useState(initialLast)
@@ -21,11 +21,22 @@ export function EditNameForm({
   const [saved,     setSaved]     = useState(false)
 
   async function handleSave() {
-    if (!user) return
     setSaving(true)
     setError("")
     try {
-      await user.update({ firstName: first.trim(), lastName: last.trim() })
+      const firstName = first.trim()
+      const lastName  = last.trim()
+      const fullName  = [firstName, lastName].filter(Boolean).join(" ")
+
+      const { error: authError } = await createClient().auth.updateUser({
+        data: { first_name: firstName, last_name: lastName, full_name: fullName },
+      })
+      if (authError) throw authError
+
+      // Mirror into the Prisma User row so dashboard greeting stays in sync
+      const { ok } = await updateProfileNameAction(fullName)
+      if (!ok) throw new Error("profile name not saved")
+
       setEditing(false)
       setSaved(true)
       setTimeout(() => setSaved(false), 2000)

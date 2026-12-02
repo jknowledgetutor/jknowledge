@@ -32,8 +32,12 @@ export interface Faculty {
   program: string    // ชื่อหลักสูตร
   majorName?: string // แขนง / วิชาเอก (ถ้ามี)
   detail?: string    // รายละเอียด/โครงการ (ถ้ามี)
+  campus?: string    // วิทยาเขต (campusLabel — "" / undefined = วิทยาเขตหลัก)
   field: FacultyField
 }
+
+/** Option shown in faculty pickers (analyze + compare) */
+export type FacultyOption = Pick<Faculty, "id" | "name" | "program" | "majorName" | "detail" | "campus">
 
 /** Faculty summary สำหรับ list ใน /scores/[uni] */
 export interface FacultyPreview {
@@ -41,12 +45,12 @@ export interface FacultyPreview {
   slug: string
   name: string
   program: string
+  campus?: string
   majorName?: string
   detail?: string
   field: FacultyField
   latestYear: number | null
   latestMinScore: number | null
-  latestAvgScore: number | null
   latestSeats: number | null
   scoreCount: number   // จำนวนปีที่มีข้อมูล
 }
@@ -76,7 +80,6 @@ export type FacultyField =
 export interface YearlyScore {
   year: number       // ปี พ.ศ. เช่น 2567
   minScore: number   // คะแนนต่ำสุด (0–100)
-  avgScore: number   // คะแนนเฉลี่ย (0–100)
   maxScore?: number  // คะแนนสูงสุด (0–100, อาจไม่มีข้อมูล)
   seats?: number     // จำนวนที่นั่ง (อาจไม่มีข้อมูล)
 }
@@ -84,6 +87,8 @@ export interface YearlyScore {
 export interface FacultyWithScores extends Faculty {
   scores: YearlyScore[]
   university: University
+  /** /analyze/major slug — computed from the raw DB row (not the display program) */
+  majorSlug: string
 }
 
 // ── Faculty Requirement (weights จาก mytcas) ──────────────────────────────────
@@ -101,8 +106,10 @@ export interface AdmissionResult {
   userScore: number
   chance: AdmissionChance
   gap: number
+  latestYear: number
   latestMinScore: number
-  latestAvgScore: number
+  /** เกณฑ์ "โอกาสสูง" (ประมาณการ) — null เมื่อข้อมูลน้อยกว่า 2 ปี ดู getHighChanceThreshold */
+  highChanceThreshold: number | null
   latestMaxScore?: number
   latestSeats?: number
   trend: "rising" | "falling" | "stable"

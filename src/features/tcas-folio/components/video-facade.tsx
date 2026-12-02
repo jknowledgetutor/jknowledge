@@ -4,7 +4,7 @@ import { useState } from "react"
 import Image from "next/image"
 import Link from "next/link"
 import { Play, Lock } from "lucide-react"
-import { useAuth } from "@clerk/nextjs"
+import { useAuth } from "@/features/auth/components/auth-provider"
 import { cn } from "@/lib/utils"
 import { getYoutubeVideoId } from "@/features/tcas-folio/utils/youtube"
 

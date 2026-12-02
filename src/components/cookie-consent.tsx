@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils"
 import {
   readConsent,
   writeConsent,
+  OPEN_COOKIE_SETTINGS_EVENT,
   acceptAll,
   acceptEssentialOnly,
   type ConsentState,
@@ -23,6 +24,19 @@ export function CookieConsent() {
   useEffect(() => {
     const existing = readConsent()
     if (!existing || !existing.consentedAt) setOpen(true)
+  }, [])
+
+  // Footer "ตั้งค่าคุกกี้" reopens the dialog on the settings view with the
+  // current choices, so consent can be changed or withdrawn at any time.
+  useEffect(() => {
+    const reopen = () => {
+      const current = readConsent()
+      setDraft({ analytics: current?.analytics ?? false, marketing: current?.marketing ?? false })
+      setView("settings")
+      setOpen(true)
+    }
+    window.addEventListener(OPEN_COOKIE_SETTINGS_EVENT, reopen)
+    return () => window.removeEventListener(OPEN_COOKIE_SETTINGS_EVENT, reopen)
   }, [])
 
   function dismiss() { setOpen(false) }

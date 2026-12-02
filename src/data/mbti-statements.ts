@@ -7,7 +7,7 @@
  *  • Each dim: 8 standard (agree → A-pole) + 7 reverse (agree → B-pole)
  *  • Reverse ratio: 28/60 = 47%  (pattern-answer disruption)
  *  • Per session the quiz draws 24 items (4 std + 2 rev per dim) using
- *    a deterministic seed (Clerk userId or persistent guest uuid) — same
+ *    a deterministic seed (Supabase user id or persistent guest uuid) — same
  *    user always gets the same subset, so retake results are comparable.
  *  • 5-point Likert: 1 = เห็นด้วยที่สุด ... 5 = ไม่เห็นด้วยเลย
  *

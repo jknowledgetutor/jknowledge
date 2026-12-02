@@ -1,8 +1,9 @@
 import { unstable_cache } from "next/cache"
 import { prisma } from "@/lib/prisma"
-import { looseFacultyKey, normalizeDetail, normalizeMajor, normalizeProgram } from "@/lib/normalize-faculty"
+import { campusLabel, displayProgram, looseFacultyKey, normalizeDetail, normalizeMajor } from "@/lib/normalize-faculty"
 import {
   getCanonicalMajorKey,
+  majorSlugFromFaculty,
   majorSlugFromKey,
   parseMajorSlug,
   type CanonicalMajorParts,
@@ -41,11 +42,13 @@ function deduplicateFacultyRows<T extends {
   program: string
   majorName: string | null
   detail: string | null
+  campus: string | null
   _count: { scores: number }
 }>(rows: T[], uniName: string): T[] {
   const seen = new Map<string, T>()
   for (const f of rows) {
-    const key = looseFacultyKey(f, uniName)
+    // Campus is part of identity: วพบ. lists the same program at 30 colleges.
+    const key = `${looseFacultyKey(f, uniName)}|${f.campus ?? ""}`
     const existing = seen.get(key)
     if (!existing || f._count.scores > existing._count.scores) {
       seen.set(key, f)
@@ -64,6 +67,37 @@ function sortFacultyRows<T extends { name: string; program: string; majorName: s
       "th"
     )
   )
+}
+
+/**
+ * Display program per row. Rows whose full label (name · program · major · detail)
+ * still collides on the same page fall back to the raw program text, so users
+ * never see two identical entries with different scores.
+ */
+function distinctPrograms<T extends {
+  name: string
+  program: string
+  majorName: string | null
+  detail: string | null
+  campus: string | null
+}>(rows: T[]): Map<T, string> {
+  const label = (f: T, program: string) =>
+    [f.name, program, normalizeMajor(f.majorName), normalizeDetail(f.detail, f.name), f.campus ?? ""].join("|")
+  const counts = new Map<string, number>()
+  for (const f of rows) {
+    const k = label(f, displayProgram(f.program))
+    counts.set(k, (counts.get(k) ?? 0) + 1)
+  }
+  return new Map(rows.map((f) => {
+    const shown = displayProgram(f.program)
+    return [f, counts.get(label(f, shown))! > 1 ? f.program.replace(/\s+/g, " ").trim() : shown]
+  }))
+}
+
+/** Campus labels for a list — only when the university spans 2+ campuses. */
+function campusesIfMany<T extends { campus: string | null }>(rows: T[]): Map<T, string | undefined> {
+  const many = new Set(rows.map((f) => f.campus ?? "")).size > 1
+  return new Map(rows.map((f) => [f, many ? campusLabel(f.campus) || undefined : undefined]))
 }
 
 // ── Universities ──────────────────────────────────────────────────────────────
@@ -145,20 +179,23 @@ export const getFacultiesByUniSlug = unstable_cache(
       },
     })
     const uniName = rows[0]?.university.name ?? ""
+    const list = sortFacultyRows(deduplicateFacultyRows(rows, uniName))
+    const programs = distinctPrograms(list)
+    const campuses = campusesIfMany(list)
 
-    return sortFacultyRows(deduplicateFacultyRows(rows, uniName)).map((f) => {
+    return list.map((f) => {
         const latest = f.scores[0] ?? null
         return {
           id: f.id,
           slug: f.slug,
           name: f.name,
-          program: normalizeProgram(f.program),
+          program: programs.get(f)!,
+          campus: campuses.get(f),
           majorName: normalizeMajor(f.majorName) || undefined,
           detail: normalizeDetail(f.detail, f.name) || undefined,
           field: f.field as unknown as FacultyField,
           latestYear: latest?.year ?? null,
           latestMinScore: latest?.minScore ?? null,
-          latestAvgScore: latest?.avgScore ?? null,
           latestSeats: latest?.seats ?? null,
           scoreCount: f._count.scores,
         }
@@ -184,12 +221,16 @@ export const getFacultiesByUniversityId = unstable_cache(
       },
     })
     const uniName = rows[0]?.university.name ?? ""
+    const list = sortFacultyRows(deduplicateFacultyRows(rows, uniName))
+    const programs = distinctPrograms(list)
+    const campuses = campusesIfMany(list)
 
-    return sortFacultyRows(deduplicateFacultyRows(rows, uniName)).map((f) => ({
+    return list.map((f) => ({
         id: f.id,
         universityId: f.universityId,
         name: f.name,
-        program: normalizeProgram(f.program),
+        program: programs.get(f)!,
+        campus: campuses.get(f),
         majorName: normalizeMajor(f.majorName) || undefined,
         detail: normalizeDetail(f.detail, f.name) || undefined,
         field: f.field as unknown as FacultyField,
@@ -226,6 +267,7 @@ export interface CompareSlotData {
   program:      string
   majorName?:   string
   detail?:      string
+  campus?:      string
   universityId: string
   requirement:  RequirementData | null
 }
@@ -243,6 +285,7 @@ export async function getCompareSlots(facultyIds: string[]): Promise<CompareSlot
       program:      true,
       majorName:    true,
       detail:       true,
+      campus:       true,
       requirement:  { select: { year: true, weights: true, estMinScore: true } },
     },
   })
@@ -257,9 +300,10 @@ export async function getCompareSlots(facultyIds: string[]): Promise<CompareSlot
       id:           r.id,
       universityId: r.universityId,
       name:         r.name,
-      program:      normalizeProgram(r.program),
+      program:      displayProgram(r.program),
       majorName:    normalizeMajor(r.majorName) || undefined,
       detail:       normalizeDetail(r.detail, r.name) || undefined,
+      campus:       campusLabel(r.campus) || undefined,
       requirement:  r.requirement
         ? {
             year:        r.requirement.year,
@@ -291,10 +335,12 @@ async function _getFacultyWithScores(facultyId: string): Promise<FacultyWithScor
     universityId: f.universityId,
     slug: f.slug,
     name: f.name,
-    program: normalizeProgram(f.program),
+    program: displayProgram(f.program),
     majorName: normalizeMajor(f.majorName) || undefined,
     detail: normalizeDetail(f.detail, f.name) || undefined,
     field: f.field as unknown as FacultyField,
+    campus: campusLabel(f.campus) || undefined,
+    majorSlug: majorSlugFromFaculty(f),
     university: {
       id: f.university.id,
       slug: f.university.slug,
@@ -307,7 +353,6 @@ async function _getFacultyWithScores(facultyId: string): Promise<FacultyWithScor
     scores: f.scores.map((s) => ({
       year: s.year,
       minScore: s.minScore,
-      avgScore: s.avgScore,
       maxScore: s.maxScore ?? undefined,
       seats: s.seats ?? undefined,
     })),
@@ -320,7 +365,7 @@ export async function getFacultyWithScores(
   // Per-id keyParts — guards against the "shared cache key returns stale null" bug.
   return unstable_cache(
     () => _getFacultyWithScores(facultyId),
-    ["faculty-with-scores", facultyId],
+    ["faculty-with-scores-v3", facultyId], // v3: added campus (v2: majorSlug)
     { revalidate: 1800, tags: ["faculties", "tcas-scores"] }
   )()
 }
@@ -338,7 +383,6 @@ export interface MajorComparisonEntry {
   university:       University
   latestYear:       number | null
   latestMinScore:   number | null
-  latestAvgScore:   number | null
   latestMaxScore:   number | null
   latestSeats:      number | null
   scoreCount:       number
@@ -398,7 +442,7 @@ async function _getMajorComparison(slug: string): Promise<MajorComparisonResult 
     return {
       facultyId:   f.id,
       facultyName: f.name,
-      program:     normalizeProgram(f.program),
+      program:     displayProgram(f.program),
       majorName:   normalizeMajor(f.majorName) || undefined,
       detail:      normalizeDetail(f.detail, f.name) || undefined,
       university: {
@@ -412,14 +456,12 @@ async function _getMajorComparison(slug: string): Promise<MajorComparisonResult 
       },
       latestYear:     latest?.year     ?? null,
       latestMinScore: latest?.minScore ?? null,
-      latestAvgScore: latest?.avgScore ?? null,
       latestMaxScore: latest?.maxScore ?? null,
       latestSeats:    latest?.seats    ?? null,
       scoreCount:     f.scores.length,
       scores: f.scores.map((s) => ({
         year:     s.year,
         minScore: s.minScore,
-        avgScore: s.avgScore,
         maxScore: s.maxScore ?? undefined,
         seats:    s.seats    ?? undefined,
       })),
@@ -504,46 +546,6 @@ export type ProfileStats = {
   joinedAt: Date | null
 }
 
-export async function getProfileStats(clerkId: string): Promise<ProfileStats> {
-  // Single roundtrip: pull the user, their createdAt, and an aggregate of
-  // their predictions in one parallel batch. Avoids the previous 4-query chain
-  // (findUnique → 2× count → findFirst).
-  const user = await prisma.user.findUnique({
-    where:  { clerkId },
-    select: { id: true, createdAt: true },
-  })
-  if (!user) return { totalAnalyses: 0, highChanceCount: 0, firstAnalysisAt: null, joinedAt: null }
-
-  // One groupBy gets both total and per-chance counts in a single query.
-  // Parallel with firstAnalysisAt for minimum wall-clock time.
-  const [grouped, first] = await Promise.all([
-    prisma.predictionHistory.groupBy({
-      by:      ["chance"],
-      where:   { userId: user.id },
-      _count:  { _all: true },
-    }),
-    prisma.predictionHistory.findFirst({
-      where:   { userId: user.id },
-      orderBy: { createdAt: "asc" },
-      select:  { createdAt: true },
-    }),
-  ])
-
-  let total = 0
-  let highChance = 0
-  for (const g of grouped) {
-    total += g._count._all
-    if (g.chance === "high") highChance = g._count._all
-  }
-
-  return {
-    totalAnalyses:   total,
-    highChanceCount: highChance,
-    firstAnalysisAt: first?.createdAt ?? null,
-    joinedAt:        user.createdAt,
-  }
-}
-
 // ── Min-scores landing page ───────────────────────────────────────────────────
 
 export type MinScoreEntry = {
@@ -582,7 +584,7 @@ export const getMinScoresLatest = unstable_cache(
     return rows.map((r) => ({
       facultyId:           r.faculty.id,
       facultyName:         r.faculty.name,
-      program:             normalizeProgram(r.faculty.program),
+      program:             displayProgram(r.faculty.program),
       majorName:           normalizeMajor(r.faculty.majorName) || null,
       field:               r.faculty.field as string,
       minScore:            r.minScore,
@@ -606,37 +608,14 @@ export type LatestMBTI = {
   takenAt: Date
 }
 
-export async function getLatestMBTIForUser(clerkId: string): Promise<LatestMBTI | null> {
-  const user = await prisma.user.findUnique({
-    where:  { clerkId },
-    select: { id: true },
-  })
-  if (!user) return null
-
-  const result = await prisma.mBTIResult.findFirst({
-    where:   { userId: user.id },
-    orderBy: { createdAt: "desc" },
-    include: { profile: { select: { nickname: true, emoji: true, color: true } } },
-  })
-  if (!result) return null
-
-  return {
-    type:     result.mbtiType,
-    nickname: result.profile.nickname,
-    emoji:    result.profile.emoji,
-    color:    result.profile.color,
-    takenAt:  result.createdAt,
-  }
-}
-
 // ── Combined profile-page data (one user lookup, parallel sub-queries) ────────
 
-export async function getProfilePageData(clerkId: string): Promise<{
+export async function getProfilePageData(supabaseId: string): Promise<{
   stats: ProfileStats
   mbti:  LatestMBTI | null
 }> {
   const user = await prisma.user.findUnique({
-    where:  { clerkId },
+    where:  { supabaseId },
     select: { id: true, createdAt: true },
   })
   if (!user) {

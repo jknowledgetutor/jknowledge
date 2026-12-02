@@ -1,6 +1,6 @@
 "use server"
 
-import { auth } from "@clerk/nextjs/server"
+import { getAuthUserId } from "@/lib/auth"
 import {
   getMBTIRecommendationsWithPredictions,
   type MBTIMatchWithUserPrediction,
@@ -21,9 +21,9 @@ export async function getMBTIInsightsAction(
 ): Promise<MBTIMatchWithUserPrediction[] | null> {
   if (!ALL_MBTI_TYPES.includes(type as MBTIType)) return null
 
-  const { userId: clerkId } = await auth()
-  if (!clerkId) return null
+  const supabaseId = await getAuthUserId()
+  if (!supabaseId) return null
 
   const cappedLimit = Math.min(Math.max(limit, 1), MAX_MBTI_RECOMMENDATIONS)
-  return getMBTIRecommendationsWithPredictions(type, clerkId, cappedLimit)
+  return getMBTIRecommendationsWithPredictions(type, supabaseId, cappedLimit)
 }

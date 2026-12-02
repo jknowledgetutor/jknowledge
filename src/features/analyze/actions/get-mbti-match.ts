@@ -1,8 +1,8 @@
 "use server"
 
-import { auth } from "@clerk/nextjs/server"
+import { getAuthUserId } from "@/lib/auth"
 import {
-  getLatestMBTIResultForClerkUser,
+  getLatestMBTIResultForUser,
   getMBTIMatchScore,
 } from "@/server/mbti-queries"
 
@@ -25,10 +25,10 @@ export interface AnalyzeMBTIMatchInfo {
 export async function getAnalyzeMBTIMatchAction(
   facultyId: string
 ): Promise<AnalyzeMBTIMatchInfo | null> {
-  const { userId: clerkId } = await auth()
-  if (!clerkId) return null
+  const supabaseId = await getAuthUserId()
+  if (!supabaseId) return null
 
-  const mbti = await getLatestMBTIResultForClerkUser(clerkId)
+  const mbti = await getLatestMBTIResultForUser(supabaseId)
   if (!mbti) return null
 
   const match = await getMBTIMatchScore(mbti.mbtiType, facultyId)

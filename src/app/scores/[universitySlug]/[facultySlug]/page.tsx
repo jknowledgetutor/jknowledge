@@ -9,11 +9,11 @@ import { WeightBreakdown } from "@/features/scores/components/weight-breakdown"
 import { SimilarFaculties } from "@/features/scores/components/similar-faculties"
 import { FIELD_COLORS, FIELD_LABELS } from "@/features/scores/lib/field-labels"
 import { getFacultyWithScores, getFacultyRequirement, getMajorComparison } from "@/server/queries"
-import { majorSlugFromFaculty } from "@/lib/major-canonical"
 import { cn } from "@/lib/utils"
 import { calculateTrend } from "@/utils/analyze"
 import { Breadcrumb } from "@/components/ui/breadcrumb"
 import { TrendingUp, TrendingDown, Minus, MapPin, ClipboardList, AlertTriangle, Scale, Users, type LucideIcon } from "lucide-react"
+import { joinLabel } from "@/lib/normalize-faculty"
 
 // NOTE: [facultySlug] segment carries the faculty's cuid (ID), not the slug string.
 // University slug is now English (SEO-friendly) so no decodeURIComponent needed.
@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { facultySlug: facultyId } = await params
   const f = await getFacultyWithScores(facultyId)
   if (!f) return {}
-  const title = [f.name, f.program, f.majorName].filter(Boolean).join(" · ")
+  const title = joinLabel([f.name, f.program, f.majorName, f.campus])
   return {
     title: `${title} — ${f.university.shortName} | Jknowledge`,
     description: `คะแนนตัดสิทธิ์ TCAS ย้อนหลัง ${title} ${f.university.name} พร้อมกราฟแนวโน้ม`,
@@ -56,15 +56,13 @@ export default async function FacultyScorePage({ params }: Props) {
   const trend = calculateTrend(scores)
 
   // Similar faculties (same canonical major at other universities)
-  const majorSlug   = majorSlugFromFaculty(faculty)
+  const majorSlug   = faculty.majorSlug
   const comparison  = await getMajorComparison(majorSlug)
   const similarRest = comparison
     ? comparison.entries.filter((e) => e.facultyId !== faculty.id)
     : []
 
-  const displayName = [faculty.name, faculty.program, faculty.majorName, faculty.detail]
-    .filter(Boolean)
-    .join(" · ")
+  const displayName = joinLabel([faculty.name, faculty.program, faculty.majorName, faculty.detail, faculty.campus])
 
   const fieldColor = FIELD_COLORS[faculty.field] ?? FIELD_COLORS.other
   const fieldLabel = FIELD_LABELS[faculty.field] ?? "อื่นๆ"
@@ -153,20 +151,13 @@ export default async function FacultyScorePage({ params }: Props) {
                   ล่าสุด
                 </span>
               </div>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <StatCard
                   label="คะแนนต่ำสุด"
                   value={latest.minScore.toFixed(2)}
                   sub="ปีล่าสุด"
                   accent="text-red-600"
                   bg="bg-red-50"
-                />
-                <StatCard
-                  label="คะแนนเฉลี่ย"
-                  value={latest.avgScore.toFixed(2)}
-                  sub="ปีล่าสุด"
-                  accent="text-amber-600"
-                  bg="bg-amber-50"
                 />
                 <StatCard
                   label="คะแนนสูงสุด"

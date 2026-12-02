@@ -1,21 +1,24 @@
-/** Lightweight email shape check. Server (Clerk) does the authoritative validation. */
-export function validateEmail(value: string): string | undefined {
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())) {
-    return "กรุณากรอกอีเมลให้ถูกต้อง เช่น name@example.com"
-  }
-  return undefined
-}
+const PROBE_ORIGIN = "http://same-origin.invalid"
 
 /**
- * Validate a post-auth redirect target. Only same-origin paths starting with "/" are allowed
- * (rejects "//evil.com", "http://...", javascript:, etc.) to prevent open-redirect attacks.
- * Auth routes themselves are skipped — bouncing back to /sign-in after sign-in is useless.
+ * Validate a post-auth redirect target to prevent open redirects. The value is
+ * resolved the way a browser would (so "/\evil.com", "//evil.com" and tab/newline
+ * tricks all expose their real host) and accepted only if it stays on our origin.
+ * Returns the normalised path. Auth routes are skipped — bouncing back to
+ * /sign-in after sign-in is useless.
  */
 export function getSafeRedirect(raw: string | null | undefined): string {
-  if (!raw) return "/"
-  if (!raw.startsWith("/") || raw.startsWith("//")) return "/"
-  if (raw.startsWith("/sign-in") || raw.startsWith("/sign-up")) return "/"
-  return raw
+  if (!raw || !raw.startsWith("/")) return "/"
+  let url: URL
+  try {
+    url = new URL(raw, PROBE_ORIGIN)
+  } catch {
+    return "/"
+  }
+  if (url.origin !== PROBE_ORIGIN) return "/"
+  const path = `${url.pathname}${url.search}${url.hash}`
+  if (path.startsWith("/sign-in") || path.startsWith("/sign-up")) return "/"
+  return path
 }
 
 /**

@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils"
 import { paletteColor } from "@/lib/faculty-label"
 import { useUserScores } from "@/lib/user-scores"
 import { weightsToSubjects, calculateWeightedScore } from "@/lib/subjects"
-import { calculateAdmissionChance, CHANCE_CONFIG } from "@/utils/analyze"
+import { calculateAdmissionChance, CHANCE_CONFIG, getHighChanceThreshold } from "@/utils/analyze"
 import type { MajorComparisonEntry } from "@/server/queries"
 import type { AdmissionChance } from "@/types/tcas"
 import {
@@ -85,7 +85,7 @@ function computeChance(
   const chance = calculateAdmissionChance(
     weighted,
     entry.latestMinScore,
-    entry.latestAvgScore ?? entry.latestMinScore
+    getHighChanceThreshold(entry.scores)
   )
 
   return { status: "ok", weighted, chance, missing }
@@ -242,12 +242,11 @@ export function MajorComparisonTable({ entries }: Props) {
   return (
     <div className="rounded-2xl border border-gray-200 bg-white overflow-hidden">
       {/* Desktop header */}
-      <div className="hidden sm:grid grid-cols-[2rem_1fr_6rem_4.5rem_4.5rem_4.5rem_4rem] items-center gap-3 border-b border-gray-100 bg-gray-50/60 px-4 py-2.5">
+      <div className="hidden sm:grid grid-cols-[2rem_1fr_6rem_4.5rem_4.5rem_4rem] items-center gap-3 border-b border-gray-100 bg-gray-50/60 px-4 py-2.5">
         <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">#</span>
         <SortHeader label="มหาวิทยาลัย" k="shortName" current={sortKey} dir={sortDir} onClick={handleSort} />
         <span className="text-right text-[11px] font-semibold uppercase tracking-wider text-gray-400">โอกาส</span>
         <SortHeader label="ต่ำสุด" k="minScore" current={sortKey} dir={sortDir} onClick={handleSort} align="right" />
-        <span className="text-right text-[11px] font-semibold uppercase tracking-wider text-gray-400">เฉลี่ย</span>
         <span className="text-right text-[11px] font-semibold uppercase tracking-wider text-gray-400">สูงสุด</span>
         <SortHeader label="ที่นั่ง" k="seats" current={sortKey} dir={sortDir} onClick={handleSort} align="right" />
       </div>
@@ -276,7 +275,7 @@ export function MajorComparisonTable({ entries }: Props) {
                 className="group block hover:bg-green-50/40 transition-colors"
               >
                 {/* Desktop row */}
-                <div className="hidden sm:grid grid-cols-[2rem_1fr_6rem_4.5rem_4.5rem_4.5rem_4rem] items-center gap-3 px-4 py-3">
+                <div className="hidden sm:grid grid-cols-[2rem_1fr_6rem_4.5rem_4.5rem_4rem] items-center gap-3 px-4 py-3">
                   <span
                     className="inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold text-white tabular-nums"
                     style={{ background: accent }}
@@ -310,9 +309,6 @@ export function MajorComparisonTable({ entries }: Props) {
                       </div>
                     )}
                   </div>
-                  <span className="text-right text-sm tabular-nums text-gray-700">
-                    {e.latestAvgScore != null ? e.latestAvgScore.toFixed(1) : "–"}
-                  </span>
                   <span className="text-right text-sm tabular-nums text-gray-700">
                     {e.latestMaxScore != null ? e.latestMaxScore.toFixed(1) : "–"}
                   </span>

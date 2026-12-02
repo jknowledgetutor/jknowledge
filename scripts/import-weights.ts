@@ -1,256 +1,165 @@
 /**
- * Import Weight Scores + TCAS69 Scores จาก mytcas API
- * Run: npx tsx scripts/import-weights.ts
+ * Import subject weights (FacultyRequirement) from mytcas — track-aware.
  *
- * ดึงจาก 2 endpoints:
- *  1. rounds/[programCode].json  → subject weights ปี 2569 (round 3 official)
- *  2. ly-programs/[programCode].json → min_score / max_score ปี 2568 (historical)
+ *   npx tsx --env-file=.env.local scripts/import-weights.ts            dry run (READ ONLY)
+ *   npx tsx --env-file=.env.local scripts/import-weights.ts --commit   write in one transaction
  *
- * ⚠️  ly-programs = "last year programs" = weights + scores ปี 2568
- *     rounds       = weights ปี 2569 ที่ประกาศอย่างเป็นทางการ (type: "3_2569")
+ * Source: rounds/[programCode].json — one entry per admission project. Round-3
+ * entries ("3_YYYY", latest year auto-detected) carry the weights in `scores`.
  *
- * Strategy:
- *   - weights → ดึงจาก rounds (2569) เป็นหลัก, fallback ไป ly-programs ถ้าไม่มี
- *   - min/max  → ดึงจาก ly-programs เท่านั้น (2568 historical actual scores)
+ * Rules:
+ *  - Weights only. Never writes TcasScore — historical scores come from the ทปอ CSVs (D4).
+ *  - A program can have several round-3 projects ("รอบที่ 3 Admission รูปแบบที่ 1/2")
+ *    with different weights. Each Faculty track is matched to its project with
+ *    trackKey(Faculty.detail) === trackKey(project_name_th). Ambiguous → left unchanged.
+ *  - Weights using keys the calculator can't score (priority_score, ged_score, university-only tests)
+ *    are skipped, so the analyze form never computes a wrong total.
+ *  - estMinScore is kept as is (its source, ly-programs, now returns 403).
  */
 
-import { config } from "dotenv"
-config({ path: ".env.local" })
+import { createRequire } from "module"
+import { randomUUID } from "crypto"
+import { mkdirSync, writeFileSync } from "fs"
+import { trackKey } from "../src/lib/normalize-faculty"
+import { SUBJECT_LABELS } from "../src/lib/subjects"
 
-import { PrismaClient } from "../src/generated/prisma/client"
-import { PrismaPg } from "@prisma/adapter-pg"
+const { Client } = createRequire(import.meta.url)("pg")
+const COMMIT = process.argv.includes("--commit")
 
-// ── Config ────────────────────────────────────────────────────────────────────
+const BASE_URL   = "https://my-tcas.s3.ap-southeast-1.amazonaws.com/mytcas"
+const BATCH_SIZE = 20
+const DELAY_MS   = 200
+const FETCH_HEADERS = { Referer: "https://course.mytcas.com/" }
 
-const SCORE_YEAR    = 2568  // ปีของ min_score/max_score ใน ly-programs (historical)
-const WEIGHT_YEAR   = 2569  // ปีของ weights ใน rounds (official announced)
-const ROUND3_TYPE   = `3_${WEIGHT_YEAR}`  // "3_2569" = round 3, year 2569
+/** Keys the analyze calculator can score (src/lib/subjects.ts — grades scale by 4). */
+const SCORABLE = new Set(Object.keys(SUBJECT_LABELS))
+const META_KEYS = new Set(["cal_type", "cal_score_sum", "cal_subject_name"])
 
-const BASE_URL      = "https://my-tcas.s3.ap-southeast-1.amazonaws.com/mytcas"
-const TS_PARAM      = "19e6d54d971"   // cache-busting param (S3 ignores, required by CDN)
-const BATCH_SIZE    = 20              // concurrent requests per batch
-const DELAY_MS      = 200             // delay ระหว่าง batch (ms)
-
-const FETCH_HEADERS = {
-  "Referer":    "https://course.mytcas.com/",
-  "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36",
+interface RoundEntry {
+  type: string
+  project_name_th?: string
+  scores?: Record<string, number | string>
 }
+type Weights = Record<string, number | string>
+type Pg = { query: (sql: string, params?: unknown[]) => Promise<{ rows: any[]; rowCount: number | null }>; end: () => Promise<void> }
 
-// ── Prisma setup ──────────────────────────────────────────────────────────────
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
-const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL! })
-const prisma   = new PrismaClient({ adapter })
-
-// ── Types ─────────────────────────────────────────────────────────────────────
-
-interface RoundsEntry {
-  type:   string                        // e.g. "3_2569"
-  scores?: Record<string, number>       // เฉพาะ round 3
-  receive_student_number?: number | null
-}
-
-interface LyProgram {
-  program_id:               string
-  scores:                   Record<string, number>
-  min_score:                number
-  max_score:                number
-  min_score_ds:             number | null
-  max_score_ds:             number | null
-  est_min_score_mean:       number | null
-  est_min_score_mean_sd:    number | null
-  est_min_score_regression: number | null
-  receive_student_number:   number | null
-}
-
-interface FetchResult {
-  weights:    Record<string, number> | null  // จาก rounds (2569) หรือ fallback ly-programs
-  minScore:   number | null
-  maxScore:   number | null
-  seats:      number | null
-  estMin:     number | null
-  weightYear: number   // ปีของ weights ที่ได้ (2569 หรือ 2568)
-}
-
-// ── Helpers ───────────────────────────────────────────────────────────────────
-
-const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
-
-/** ดึง weights ปี 2569 จาก rounds endpoint */
-async function fetchRoundsWeights(programCode: string): Promise<{ weights: Record<string, number>; seats: number | null } | null> {
-  const url = `${BASE_URL}/rounds/${programCode}.json?ts=${TS_PARAM}`
+async function fetchRound3(code: string): Promise<{ year: number; entries: RoundEntry[] } | null> {
   try {
-    const res = await fetch(url, { headers: FETCH_HEADERS })
+    const res = await fetch(`${BASE_URL}/rounds/${code}.json`, { headers: FETCH_HEADERS })
     if (!res.ok) return null
-    const data = await res.json() as RoundsEntry[]
+    const data = (await res.json()) as RoundEntry[]
     if (!Array.isArray(data)) return null
-
-    // หา round 3 ของปี 2569
-    const round3 = data.find(r => r.type === ROUND3_TYPE)
-    if (!round3?.scores || Object.keys(round3.scores).length === 0) return null
-
-    return {
-      weights: round3.scores,
-      seats:   round3.receive_student_number ?? null,
-    }
+    const r3 = data.filter((r) => /^3_\d{4}$/.test(r.type) && r.scores && Object.keys(r.scores).length > 0)
+    if (r3.length === 0) return null
+    const year = Math.max(...r3.map((r) => Number(r.type.slice(2))))
+    return { year, entries: r3.filter((r) => r.type === `3_${year}`) }
   } catch {
     return null
   }
 }
 
-/** ดึง historical scores + fallback weights จาก ly-programs */
-async function fetchLyProgram(programCode: string): Promise<LyProgram | null> {
-  const url = `${BASE_URL}/ly-programs/${programCode}.json?state=update`
-  try {
-    const res = await fetch(url, { headers: FETCH_HEADERS })
-    if (!res.ok) {
-      if (res.status !== 404) console.warn(`  ⚠️  ${programCode} ly-programs HTTP ${res.status}`)
-      return null
-    }
-    const data = await res.json() as LyProgram[]
-    return Array.isArray(data) ? (data[0] ?? null) : data
-  } catch (e) {
-    console.warn(`  ⚠️  ${programCode} — ${(e as Error).message}`)
-    return null
-  }
+/** Every weight key must be something the analyze calculator can score. */
+function unscorableKeys(w: Weights): string[] {
+  const bestOf = typeof w.cal_subject_name === "string" ? w.cal_subject_name.split(/[|\s]+/).filter(Boolean) : []
+  return Object.keys(w).filter((k) => !META_KEYS.has(k) && !SCORABLE.has(k))
+    .concat(bestOf.filter((k) => !SCORABLE.has(k)))
 }
 
-/** รวมข้อมูลจากทั้งสอง endpoints */
-async function fetchProgram(programCode: string): Promise<FetchResult | null> {
-  // ดึงพร้อมกัน
-  const [rounds, lyProg] = await Promise.all([
-    fetchRoundsWeights(programCode),
-    fetchLyProgram(programCode),
-  ])
+const sameWeights = (a: Weights, b: Weights) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort())
 
-  // weights: ใช้ rounds (2569) ก่อน, fallback → ly-programs (2568)
-  let weights: Record<string, number> | null = null
-  let weightYear = WEIGHT_YEAR
-
-  if (rounds?.weights) {
-    weights = rounds.weights
-    weightYear = WEIGHT_YEAR
-  } else if (lyProg?.scores && Object.keys(lyProg.scores).length > 0) {
-    weights = lyProg.scores
-    weightYear = SCORE_YEAR
-  }
-
-  // min/max: ใช้จาก ly-programs เท่านั้น (historical actual scores)
-  const minScore = lyProg && lyProg.min_score > 0 ? lyProg.min_score : null
-  const maxScore = lyProg && lyProg.max_score > 0 ? lyProg.max_score : null
-  const seats    = rounds?.seats ?? lyProg?.receive_student_number ?? null
-  const estMin   = lyProg?.est_min_score_mean ?? null
-
-  if (!weights && !minScore) return null
-
-  return { weights, minScore, maxScore, seats, estMin, weightYear }
+/** Pick the round-3 project for one Faculty track, or explain why not. */
+function pickEntry(entries: RoundEntry[], facultyTrack: string, tracksOnCode: number):
+  { entry: RoundEntry } | { skip: "ambiguous" | "no-match" } {
+  if (entries.length === 1 && tracksOnCode === 1) return { entry: entries[0] }
+  const byKey = entries.filter((e) => trackKey(e.project_name_th) === facultyTrack)
+  if (byKey.length === 1) return { entry: byKey[0] }
+  // All projects share the same weights → the track doesn't matter.
+  if (entries.every((e) => sameWeights(e.scores!, entries[0].scores!))) return { entry: entries[0] }
+  return { skip: byKey.length > 1 ? "ambiguous" : "no-match" }
 }
-
-// ── Main ──────────────────────────────────────────────────────────────────────
 
 async function main() {
-  console.log(`🚀 Import Weights (${WEIGHT_YEAR}) + Scores (${SCORE_YEAR}) — เริ่มต้น\n`)
-
-  const faculties = await prisma.faculty.findMany({
-    select: {
-      id:   true,
-      name: true,
-      scores: {
-        where:   { programCode: { not: null } },
-        orderBy: { year: "desc" },
-        take:    1,
-        select:  { programCode: true, year: true },
-      },
-    },
-  })
-
-  const codeMap = new Map<string, { id: string; name: string }[]>()
-  for (const f of faculties) {
-    const latestScore = f.scores[0]
-    if (!latestScore?.programCode) continue
-    const code = latestScore.programCode
-    if (!codeMap.has(code)) codeMap.set(code, [])
-    codeMap.get(code)!.push({ id: f.id, name: f.name })
+  const c: Pg = new Client({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } })
+  await (c as unknown as { connect: () => Promise<void> }).connect()
+  await c.query(COMMIT ? "BEGIN" : "BEGIN READ ONLY")
+  try {
+    await run(c)
+    await c.query(COMMIT ? "COMMIT" : "ROLLBACK")
+    console.log(COMMIT ? "✅ COMMITTED" : "↩️  DRY RUN — nothing written")
+  } catch (e) {
+    await c.query("ROLLBACK")
+    throw e
+  } finally {
+    await c.end()
   }
-
-  const codes = [...codeMap.keys()]
-  console.log(`📚 Faculty records  : ${faculties.length}`)
-  console.log(`🔑 Unique codes     : ${codes.length}`)
-  console.log(`📅 Weights year     : ${WEIGHT_YEAR} (rounds endpoint)`)
-  console.log(`📅 Scores year      : ${SCORE_YEAR} (ly-programs endpoint)\n`)
-
-  const stats = {
-    found: 0, notFound: 0,
-    weightsFrom2569: 0, weightsFrom2568: 0,
-    scoresSaved: 0, errors: 0,
-  }
-
-  for (let i = 0; i < codes.length; i += BATCH_SIZE) {
-    const batch = codes.slice(i, i + BATCH_SIZE)
-    const results = await Promise.all(batch.map(code => fetchProgram(code)))
-
-    for (let j = 0; j < batch.length; j++) {
-      const code = batch[j]
-      const data = results[j]
-
-      if (!data) { stats.notFound++; continue }
-
-      stats.found++
-      const facultyList = codeMap.get(code)!
-
-      for (const fac of facultyList) {
-        try {
-          // ── 1. Upsert FacultyRequirement (weights) ────────────────────────
-          if (data.weights) {
-            await prisma.facultyRequirement.upsert({
-              where:  { facultyId: fac.id },
-              update: { year: data.weightYear, weights: data.weights, estMinScore: data.estMin },
-              create: { facultyId: fac.id, year: data.weightYear, weights: data.weights, estMinScore: data.estMin },
-            })
-            if (data.weightYear === WEIGHT_YEAR) stats.weightsFrom2569++
-            else stats.weightsFrom2568++
-          }
-
-          // ── 2. Upsert TcasScore ปี 2568 (historical) ──────────────────────
-          if (data.minScore && data.maxScore) {
-            const avgScore = parseFloat(((data.minScore + data.maxScore) / 2).toFixed(4))
-            await prisma.tcasScore.upsert({
-              where:  { facultyId_year_round: { facultyId: fac.id, year: SCORE_YEAR, round: 3 } },
-              update: { programCode: code, minScore: data.minScore, avgScore, maxScore: data.maxScore, seats: data.seats },
-              create: { facultyId: fac.id, year: SCORE_YEAR, round: 3, programCode: code, minScore: data.minScore, avgScore, maxScore: data.maxScore, seats: data.seats },
-            })
-            stats.scoresSaved++
-          }
-        } catch (e) {
-          console.error(`\n  ❌ ${fac.id}: ${(e as Error).message}`)
-          stats.errors++
-        }
-      }
-    }
-
-    await sleep(DELAY_MS)
-
-    const done = Math.min(i + BATCH_SIZE, codes.length)
-    const pct  = ((done / codes.length) * 100).toFixed(1)
-    process.stdout.write(
-      `\r  Progress: ${done}/${codes.length} (${pct}%) — found=${stats.found} notFound=${stats.notFound} w69=${stats.weightsFrom2569} w68=${stats.weightsFrom2568}`
-    )
-  }
-
-  console.log("\n")
-  console.log("═══════════════════════════════════════════════════════")
-  console.log(`✅ Import เสร็จสมบูรณ์!`)
-  console.log(`   พบข้อมูล                     : ${stats.found} codes`)
-  console.log(`   ไม่พบ                         : ${stats.notFound} codes`)
-  console.log(`   weights ปี 2569 (rounds)     : ${stats.weightsFrom2569} records`)
-  console.log(`   weights ปี 2568 (fallback)   : ${stats.weightsFrom2568} records`)
-  console.log(`   TcasScore ปี ${SCORE_YEAR} บันทึก   : ${stats.scoresSaved} records`)
-  console.log(`   errors                        : ${stats.errors}`)
-  console.log("═══════════════════════════════════════════════════════")
 }
 
-main()
-  .catch(e => {
-    console.error("\n❌ Import failed:", e)
-    process.exit(1)
-  })
-  .finally(() => prisma.$disconnect())
+async function run(c: Pg) {
+  // Latest program code per faculty + its track + current requirement.
+  const faculties = (await c.query(`
+    SELECT f.id, f.detail, u."shortName" uni, f.program,
+      (SELECT s."programCode" FROM "TcasScore" s WHERE s."facultyId" = f.id AND s."programCode" IS NOT NULL ORDER BY s.year DESC LIMIT 1) code,
+      r.weights cur_weights, r.year cur_year
+    FROM "Faculty" f JOIN "University" u ON u.id = f."universityId"
+    LEFT JOIN "FacultyRequirement" r ON r."facultyId" = f.id`)).rows as
+    { id: string; detail: string | null; uni: string; program: string; code: string | null; cur_weights: Weights | null; cur_year: number | null }[]
+
+  const byCode = new Map<string, typeof faculties>()
+  for (const f of faculties) if (f.code) (byCode.get(f.code) ?? byCode.set(f.code, []).get(f.code)!).push(f)
+  const codes = [...byCode.keys()]
+  console.log(`Faculties: ${faculties.length} · with a program code: ${faculties.filter((f) => f.code).length} · unique codes: ${codes.length}`)
+
+  const fetched = new Map<string, Awaited<ReturnType<typeof fetchRound3>>>()
+  for (let i = 0; i < codes.length; i += BATCH_SIZE) {
+    const batch = codes.slice(i, i + BATCH_SIZE)
+    const res = await Promise.all(batch.map(fetchRound3))
+    batch.forEach((code, j) => fetched.set(code, res[j]))
+    process.stdout.write(`\r  fetched ${Math.min(i + BATCH_SIZE, codes.length)}/${codes.length}`)
+    await sleep(DELAY_MS)
+  }
+  console.log("")
+
+  const stats = { notOnMytcas: 0, ambiguous: 0, noMatch: 0, unscorable: 0, unchanged: 0, update: 0, create: 0 }
+  const years = new Map<number, number>()
+  const unscorableKeyCount = new Map<string, number>()
+  const writes: { facultyId: string; year: number; weights: Weights }[] = []
+  const examples: string[] = []
+
+  for (const [code, list] of byCode) {
+    const r3 = fetched.get(code)
+    if (!r3) { stats.notOnMytcas += list.length; continue }
+    for (const f of list) {
+      const pick = pickEntry(r3.entries, trackKey(f.detail), list.length)
+      if ("skip" in pick) { pick.skip === "ambiguous" ? stats.ambiguous++ : stats.noMatch++; continue }
+      const w = pick.entry.scores as Weights
+      const bad = unscorableKeys(w)
+      if (bad.length) { stats.unscorable++; bad.forEach((k) => unscorableKeyCount.set(k, (unscorableKeyCount.get(k) ?? 0) + 1)); continue }
+      if (f.cur_weights && f.cur_year === r3.year && sameWeights(f.cur_weights, w)) { stats.unchanged++; continue }
+      f.cur_weights ? stats.update++ : stats.create++
+      years.set(r3.year, (years.get(r3.year) ?? 0) + 1)
+      writes.push({ facultyId: f.id, year: r3.year, weights: w })
+      if (list.length > 1 && examples.length < 8) examples.push(`${f.uni} · ${f.program} [${f.detail ?? ""}] ← "${pick.entry.project_name_th}" ${JSON.stringify(w)}`)
+    }
+  }
+
+  console.log(`\nNot on mytcas (no round-3 data): ${stats.notOnMytcas}`)
+  console.log(`Skipped — ambiguous track: ${stats.ambiguous} · no matching project: ${stats.noMatch} · unscorable keys: ${stats.unscorable}`)
+  console.log(`  unscorable keys: ${JSON.stringify(Object.fromEntries([...unscorableKeyCount].sort((a, b) => b[1] - a[1])))}`)
+  console.log(`Unchanged: ${stats.unchanged} · update: ${stats.update} · create: ${stats.create} · weight years: ${JSON.stringify(Object.fromEntries(years))}`)
+  console.log("Track-matched examples:"); examples.forEach((e) => console.log("  " + e.slice(0, 260)))
+
+  if (!COMMIT || writes.length === 0) return
+  mkdirSync("backups", { recursive: true })
+  const backup = `backups/weights-${new Date().toISOString().replace(/[:.]/g, "-")}.json`
+  writeFileSync(backup, JSON.stringify((await c.query(`SELECT * FROM "FacultyRequirement"`)).rows))
+  console.log(`Backup → ${backup}`)
+  await c.query(`INSERT INTO "FacultyRequirement" (id, "facultyId", year, weights, "updatedAt")
+    SELECT id, f, y, w::jsonb, now() FROM unnest($1::text[], $2::text[], $3::int[], $4::text[]) AS x(id, f, y, w)
+    ON CONFLICT ("facultyId") DO UPDATE SET year = EXCLUDED.year, weights = EXCLUDED.weights, "updatedAt" = now()`,
+    [writes.map(() => "c" + randomUUID().replace(/-/g, "").slice(0, 24)), writes.map((w) => w.facultyId), writes.map((w) => w.year), writes.map((w) => JSON.stringify(w.weights))])
+  console.log(`Wrote ${writes.length} FacultyRequirement rows`)
+}
+
+main().catch((e) => { console.error(e); process.exit(1) })

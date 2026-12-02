@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react"
 import Link from "next/link"
-import { Download, FileText, Loader2, Lock, Maximize2, X } from "lucide-react"
-import { useAuth } from "@clerk/nextjs"
+import { Download, FileText, Lock, Maximize2, X } from "lucide-react"
+import { useAuth } from "@/features/auth/components/auth-provider"
 import { buttonVariants } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { PdfImageGallery } from "@/features/tcas-folio/components/pdf-image-gallery"
@@ -23,45 +23,8 @@ export function PdfPreviewCard({
   hasEbookAccess: boolean
 }) {
   const [fullscreen, setFullscreen] = useState(false)
-  const [downloading, setDownloading] = useState(false)
-  const [progress, setProgress] = useState(0) // 0-100; 0 when total unknown
   const { isSignedIn, isLoaded } = useAuth()
   const locked = isLoaded && !isSignedIn
-
-  async function handleDownload() {
-    if (downloading) return
-    setDownloading(true)
-    setProgress(0)
-    try {
-      const res = await fetch("/api/tcas-folio/download")
-      if (!res.ok || !res.body) throw new Error("fetch failed")
-      const total = Number(res.headers.get("Content-Length")) || 0
-      const reader = res.body.getReader()
-      const chunks: Uint8Array[] = []
-      let received = 0
-      while (true) {
-        const { done, value } = await reader.read()
-        if (done) break
-        chunks.push(value)
-        received += value.length
-        if (total) setProgress(Math.round((received / total) * 100))
-      }
-      const blob = new Blob(chunks as BlobPart[], { type: res.headers.get("Content-Type") ?? "application/pdf" })
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement("a")
-      a.href = url
-      a.download = `${pdf.title}.pdf`
-      document.body.appendChild(a)
-      a.click()
-      a.remove()
-      URL.revokeObjectURL(url)
-    } catch {
-      window.open("/api/tcas-folio/download", "_blank", "noopener,noreferrer")
-    } finally {
-      setDownloading(false)
-      setProgress(0)
-    }
-  }
 
   useEffect(() => {
     if (!fullscreen) return
@@ -120,28 +83,15 @@ export function PdfPreviewCard({
                 เปิดอ่านแบบเต็มจอ
               </button>
               {hasEbookAccess && (
-                <button
-                  type="button"
-                  onClick={handleDownload}
-                  disabled={downloading}
-                  className={cn(buttonVariants({ size: "lg", variant: "outline" }), "relative flex-1 overflow-hidden border-green-600 px-3 text-green-700 hover:bg-green-50 disabled:opacity-90")}
+                // Plain link: the browser downloads to disk with its own progress UI.
+                // (Reading 100 MB into JS memory first could crash mobile browsers.)
+                <a
+                  href="/api/tcas-folio/download"
+                  className={cn(buttonVariants({ size: "lg", variant: "outline" }), "flex-1 border-green-600 px-3 text-green-700 hover:bg-green-50")}
                 >
-                  {downloading && progress > 0 && (
-                    <span
-                      className="absolute inset-y-0 left-0 bg-green-100 transition-[width] duration-150"
-                      style={{ width: `${progress}%` }}
-                      aria-hidden
-                    />
-                  )}
-                  <span className="relative flex items-center gap-2">
-                    {downloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-                    {downloading
-                      ? progress > 0
-                        ? `กำลังดาวน์โหลด ${progress}%`
-                        : "กำลังเริ่มดาวน์โหลด..."
-                      : "ดาวน์โหลด PDF"}
-                  </span>
-                </button>
+                  <Download className="h-4 w-4" />
+                  ดาวน์โหลด PDF
+                </a>
               )}
             </>
           )}

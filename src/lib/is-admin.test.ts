@@ -2,18 +2,18 @@ import { describe, it, expect } from "vitest"
 import { isAdmin } from "./is-admin"
 
 describe("isAdmin", () => {
-  it("is true only when publicMetadata.role === 'admin'", () => {
-    expect(isAdmin({ publicMetadata: { role: "admin" } })).toBe(true)
+  it("is true only when app_metadata.role === 'admin'", () => {
+    expect(isAdmin({ app_metadata: { role: "admin" } })).toBe(true)
   })
 
   it("is false for a non-admin role", () => {
-    expect(isAdmin({ publicMetadata: { role: "user" } })).toBe(false)
-    expect(isAdmin({ publicMetadata: { role: "Admin" } })).toBe(false) // case-sensitive
+    expect(isAdmin({ app_metadata: { role: "user" } })).toBe(false)
+    expect(isAdmin({ app_metadata: { role: "Admin" } })).toBe(false) // case-sensitive
   })
 
   it("is false when role / metadata is missing", () => {
-    expect(isAdmin({ publicMetadata: {} })).toBe(false)
-    expect(isAdmin({ publicMetadata: null })).toBe(false)
+    expect(isAdmin({ app_metadata: {} })).toBe(false)
+    expect(isAdmin({ app_metadata: null })).toBe(false)
     expect(isAdmin({})).toBe(false)
   })
 

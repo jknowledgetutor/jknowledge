@@ -8,7 +8,7 @@
 import { memo } from "react"
 import { cn } from "@/lib/utils"
 import { Input } from "@/components/ui/input"
-import { getSubjectGroup, getSubjectLabel } from "@/lib/subjects"
+import { GROUP_ORDER, getSubjectGroup, getSubjectLabel, getSubjectMax } from "@/lib/subjects"
 import type { SubjectGroup } from "@/lib/subjects"
 import { AlertTriangle } from "lucide-react"
 
@@ -19,6 +19,7 @@ const GROUP_STRIPE: Record<SubjectGroup, string> = {
   TGAT:      "bg-blue-500",
   TPAT:      "bg-purple-500",
   "A-Level": "bg-amber-500",
+  GPA:       "bg-slate-500",
 }
 
 interface CompareScoreInputProps {
@@ -46,6 +47,7 @@ const SubjectInputRow = memo(function SubjectInputRow({
   const label = getSubjectLabel(code)
   const num   = parseFloat(value)
   const hasValue = value !== "" && !isNaN(num)
+  const max = getSubjectMax(code)
 
   return (
     <div className="relative flex items-center gap-3 overflow-hidden pl-3 pr-1 py-2.5 border-b border-gray-50 last:border-0">
@@ -54,7 +56,7 @@ const SubjectInputRow = memo(function SubjectInputRow({
       <p className="flex-1 min-w-0 text-sm text-gray-700 truncate">{label}</p>
       <div className="flex items-center gap-1 flex-shrink-0">
         <input
-          type="number" min={0} max={100} step={0.01} placeholder="0"
+          type="number" min={0} max={max} step={0.01} placeholder="0"
           value={value}
           aria-label={label}
           onChange={(e) => onChange(code, e.target.value)}
@@ -65,7 +67,7 @@ const SubjectInputRow = memo(function SubjectInputRow({
                      : "border-gray-200 bg-gray-50 text-gray-400"
           )}
         />
-        <span className="text-xs text-gray-300">/100</span>
+        <span className="text-xs text-gray-300">/{max}</span>
       </div>
     </div>
   )
@@ -80,8 +82,7 @@ export function CompareScoreInput({
   onFallbackChange,
 }: CompareScoreInputProps) {
   const sortedCodes = [...subjectCodes].sort((a, b) => {
-    const groupOrder: Record<SubjectGroup, number> = { TGAT: 0, TPAT: 1, "A-Level": 2 }
-    const diff = groupOrder[getSubjectGroup(a)] - groupOrder[getSubjectGroup(b)]
+    const diff = GROUP_ORDER[getSubjectGroup(a)] - GROUP_ORDER[getSubjectGroup(b)]
     return diff !== 0 ? diff : a.localeCompare(b)
   })
 

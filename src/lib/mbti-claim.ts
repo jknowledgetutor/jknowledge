@@ -2,7 +2,9 @@
 
 import { claimMBTIResultAction } from "@/features/mbti/actions/save-result"
 
-const MBTI_RESULT_KEY = "mbti_result_id"
+export const MBTI_RESULT_KEY = "mbti_result_id"
+/** Issued with an anonymous save; required to claim (the id alone is public). */
+export const MBTI_CLAIM_TOKEN_KEY = "mbti_claim_token"
 
 /**
  * Pulls the anonymous MBTI result id stored by the quiz (if any) and links it
@@ -12,13 +14,18 @@ const MBTI_RESULT_KEY = "mbti_result_id"
 export async function claimAnonymousMBTIResult(): Promise<void> {
   if (typeof window === "undefined") return
   let resultId: string | null = null
-  try { resultId = window.localStorage.getItem(MBTI_RESULT_KEY) } catch { return }
-  if (!resultId) return
+  let token: string | null = null
+  try {
+    resultId = window.localStorage.getItem(MBTI_RESULT_KEY)
+    token = window.localStorage.getItem(MBTI_CLAIM_TOKEN_KEY)
+  } catch { return }
+  if (!resultId || !token) return
 
   try {
-    const res = await claimMBTIResultAction(resultId)
+    const res = await claimMBTIResultAction(resultId, token)
     if (res.ok) {
-      try { window.localStorage.removeItem(MBTI_RESULT_KEY) } catch { /* noop */ }
+      // Keep the id (quiz shows "your last result"); the token has done its job.
+      try { window.localStorage.removeItem(MBTI_CLAIM_TOKEN_KEY) } catch { /* noop */ }
     }
   } catch { /* best effort */ }
 }

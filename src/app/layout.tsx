@@ -1,6 +1,5 @@
-import { ClerkProvider } from "@clerk/nextjs";
-import { shadcn } from "@clerk/ui/themes";
 import type { Metadata } from "next";
+import { AuthProvider } from "@/features/auth/components/auth-provider";
 import localFont from "next/font/local";
 import { Toaster } from "@/components/ui/toaster";
 import { ScrollToTop } from "@/components/ui/scroll-to-top";
@@ -40,7 +39,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <ClerkProvider appearance={{ theme: shadcn }}>
+    <AuthProvider>
       <html lang="th" className={`${lineSeed.variable} h-full antialiased`}>
         <body className="min-h-full flex flex-col bg-background text-foreground pb-[56px] sm:pb-0">
           <Toaster>
@@ -57,6 +56,6 @@ export default function RootLayout({
           metaPixelId={process.env.NEXT_PUBLIC_META_PIXEL_ID}
         />
       </html>
-    </ClerkProvider>
+    </AuthProvider>
   );
 }

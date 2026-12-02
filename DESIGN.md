@@ -105,7 +105,7 @@ Jknowledge ออกแบบโดยมีรุ่นพี่คนแรก
 - Friendly neutral: พื้นหลังขาวสะอาด สีเขียวประหยัด ไม่มีสีฉูดฉาด
 - Mobile-native: spacing ใหญ่เพียงพอสำหรับนิ้วโป้ง ไม่ใช่แค่ shrink จาก desktop
 - Non-judgmental: ไม่มี red alert สำหรับคะแนนต่ำ ใช้สีเพื่อ inform ไม่ใช่ scare
-- Thai-first: Kanit อ่านสบายทั้งภาษาไทยและอังกฤษ ไม่มี font rendering issues
+- Thai-first: LINE Seed Sans TH อ่านสบายทั้งภาษาไทยและอังกฤษ ไม่มี font rendering issues
 
 ## 2. Colors: The Forest Ink Palette
 
@@ -135,10 +135,10 @@ Jknowledge ออกแบบโดยมีรุ่นพี่คนแรก
 
 ## 3. Typography
 
-**Primary Font:** Kanit (Google Fonts, Thai + Latin geometric sans-serif, weight 300–700)
+**Primary Font:** LINE Seed Sans TH (self-hosted local font, Thai + Latin geometric sans-serif — ships Regular/Bold/ExtraBold/Black; UI weights 500/600 resolve to the closest available face)
 **Mono Font:** Geist Mono (สำหรับ data/code เท่านั้น — ยังไม่ได้ใช้ใน production)
 
-**Character:** Kanit เป็น geometric sans ที่ออกแบบมาสำหรับภาษาไทยโดยเฉพาะ ตัวอักษรไทยและภาษาอังกฤษมี x-height และ weight ที่ balance กันดี ทำให้ mixed-language text อ่านสบายโดยไม่ต้องสลับ font อ่านง่ายบน mobile screen ที่ความละเอียดสูง
+**Character:** LINE Seed Sans TH เป็น geometric sans ที่ออกแบบมาสำหรับภาษาไทยโดยเฉพาะ ตัวอักษรไทยและภาษาอังกฤษมี x-height และ weight ที่ balance กันดี ทำให้ mixed-language text อ่านสบายโดยไม่ต้องสลับ font อ่านง่ายบน mobile screen ที่ความละเอียดสูง
 
 ### Hierarchy
 - **Display** (700, clamp(2rem → 3.75rem), lh 1.1, ls -0.02em): Hero headings บน landing page เท่านั้น ไม่เกิน 1 instance ต่อ page section
@@ -147,7 +147,7 @@ Jknowledge ออกแบบโดยมีรุ่นพี่คนแรก
 - **Body** (400, 0.875rem/14px, lh 1.6, max 65ch): Primary reading content — descriptions, explanations ต้อง contrast ≥ 4.5:1
 - **Label** (500, 0.75rem/12px, lh 1.4): Badge text, table headers, meta info, input labels — ห้ามใช้กับ long sentences
 
-**The Thai-First Rule.** ทุก font-size decision ต้องทดสอบกับ Thai characters ก่อน Kanit เล็กกว่า Latin-only fonts ที่ขนาดเดียวกัน — body ต้องไม่ต่ำกว่า 14px เพื่อ Thai readability ห้าม 12px สำหรับ body text ภาษาไทย
+**The Thai-First Rule.** ทุก font-size decision ต้องทดสอบกับ Thai characters ก่อน LINE Seed Sans TH เล็กกว่า Latin-only fonts ที่ขนาดเดียวกัน — body ต้องไม่ต่ำกว่า 14px เพื่อ Thai readability ห้าม 12px สำหรับ body text ภาษาไทย
 
 **The Weight Rule.** ใช้ weight เพื่อสร้าง hierarchy ไม่ใช้ size เป็นอย่างเดียว Title (600) vs Body (400) สร้าง contrast ≥ 1.5 stops — ห้ามใช้ weight 300 ในกรณีใดก็ตามใน UI เพราะ Thai characters ที่ light weight อ่านยาก
 

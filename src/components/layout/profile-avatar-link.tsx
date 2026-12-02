@@ -1,21 +1,20 @@
 "use client"
 
-import { useUser } from "@clerk/nextjs"
 import Link from "next/link"
 import Image from "next/image"
+import { useAuth } from "@/features/auth/components/auth-provider"
+import { getUserDisplay } from "@/features/auth/lib/user-display"
 
 /**
- * Replaces Clerk's <UserButton> — a simple avatar link to /profile.
- * Uses the user's photo if available, otherwise shows initials.
+ * Avatar link to /profile.
+ * Uses the OAuth photo from user_metadata if available, otherwise initials.
  */
 export function ProfileAvatarLink({ size = 36 }: { size?: number }) {
-  const { user, isLoaded } = useUser()
+  const { user, isLoaded } = useAuth()
 
   if (!isLoaded || !user) return null
 
-  const firstName = user.firstName ?? ""
-  const lastName  = user.lastName  ?? ""
-  const initials  = (firstName[0] ?? lastName[0] ?? "U").toUpperCase()
+  const { fullName, initials, avatarUrl: imageUrl } = getUserDisplay(user)
 
   return (
     <Link
@@ -24,10 +23,10 @@ export function ProfileAvatarLink({ size = 36 }: { size?: number }) {
       className="relative flex-shrink-0 rounded-full ring-2 ring-green-600 ring-offset-2 ring-offset-white transition-opacity hover:opacity-80 focus:outline-none focus-visible:ring-green-400"
       style={{ width: size, height: size }}
     >
-      {user.imageUrl ? (
+      {imageUrl ? (
         <Image
-          src={user.imageUrl}
-          alt={[firstName, lastName].filter(Boolean).join(" ") || "โปรไฟล์"}
+          src={imageUrl}
+          alt={fullName || "โปรไฟล์"}
           fill
           className="rounded-full object-cover"
           sizes={`${size}px`}
